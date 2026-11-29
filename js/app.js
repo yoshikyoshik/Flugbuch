@@ -6462,12 +6462,18 @@ window.refreshLiveFlightData = async function(force = true) {
 
         // 🔄 WRITE-BACK ZU SUPABASE
         if (didFetchFreshData && data) {
+            // Sofort synchron im Speicher sichern, falls direkt danach "Archivieren" geklickt wird
+            if (data.fa_flight_id) {
+                window.currentLiveFlight.fa_flight_id = data.fa_flight_id;
+            }
+
             setTimeout(async () => {
                 try {
-                    const flightIdToSync = window.currentLiveFlight.id || window.currentLiveFlight.flight_id;
                     const syncPayload = {};
 
-                    // 🚀 BUGHUNT FIX: Auch die verspäteten/geschätzten UND tatsächlichen Zeiten an Supabase übergeben!
+                    // 🚀 BUGHUNT FIX: fa_flight_id unbedingt in Supabase nachpflegen!
+                    if (data.fa_flight_id) syncPayload.fa_flight_id = data.fa_flight_id;
+
                     if (data.dep_time_ts) syncPayload.dep_time_ts = data.dep_time_ts;
                     if (data.arr_time_ts) syncPayload.arr_time_ts = data.arr_time_ts;
                     if (data.dep_estimated_ts) syncPayload.dep_estimated_ts = data.dep_estimated_ts;
@@ -6475,7 +6481,6 @@ window.refreshLiveFlightData = async function(force = true) {
 
                     if (data.fa_duration_minutes) syncPayload.fa_duration_minutes = data.fa_duration_minutes;
                     
-                    // 🚀 NEU: Echte Zeiten (Actual) sofort speichern, sobald sie vorliegen!
                     if (data.actual_out) syncPayload.dep_actual_ts = Math.floor(new Date(data.actual_out).getTime() / 1000);
                     if (data.actual_in || data.actual_on) syncPayload.arr_actual_ts = Math.floor(new Date(data.actual_in || data.actual_on).getTime() / 1000);
 
@@ -6562,10 +6567,13 @@ window.refreshLiveFlightData = async function(force = true) {
             if (existingHideBtnContainer) existingHideBtnContainer.remove();
         }
 
-        // Touchdown-Sync (Wetter) bei Landung
+        // Touchdown-Sync (Wetter + GPS-Track) bei Landung
         if (status === "landed") {
             const flightIdToUpdate = window.currentLiveFlight.id || window.currentLiveFlight.flight_id;
             const weatherLockKey = `weather_finalized_${flightIdToUpdate}`;
+            const gpsLockKey = `gps_finalized_${flightIdToUpdate}`;
+            const activeFaId = data.fa_flight_id || window.currentLiveFlight.fa_flight_id;
+
             if (!localStorage.getItem(weatherLockKey)) {
                 setTimeout(async () => {
                     try {
@@ -6578,6 +6586,35 @@ window.refreshLiveFlightData = async function(force = true) {
                         }
                     } catch(err) {}
                 }, 1000);
+            }
+
+            // 🚀 NEU: GPS-Track sofort nach Landung automatisch sichern
+            if (activeFaId && (!window.currentLiveFlight.gps_track || window.currentLiveFlight.gps_track.length === 0) && !localStorage.getItem(gpsLockKey)) {
+                setTimeout(async () => {
+                    try {
+                        const trackUrl = `${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-track?fa_flight_id=${encodeURIComponent(activeFaId)}`;
+                        const trackRes = await fetch(trackUrl);
+                        if (trackRes.ok) {
+                            const trackData = await trackRes.json();
+                            if (trackData.positions && trackData.positions.length > 1) {
+                                const trackCoords = trackData.positions
+                                    .filter(p => p.latitude && p.longitude)
+                                    .map(p => [p.latitude, p.longitude]);
+                                const { error: gpsErr } = await supabaseClient
+                                    .from('flights')
+                                    .update({ fa_flight_id: activeFaId, gps_track: trackCoords })
+                                    .eq('flight_id', flightIdToUpdate);
+                                if (!gpsErr) {
+                                    window.currentLiveFlight.gps_track = trackCoords;
+                                    localStorage.setItem(gpsLockKey, "true");
+                                    console.log("✅ Touchdown-Sync: GPS-Track erfolgreich gesichert!");
+                                }
+                            }
+                        }
+                    } catch (gpsErr) {
+                        console.warn("Touchdown GPS-Sync fehlgeschlagen:", gpsErr);
+                    }
+                }, 1500);
             }
         }
 
@@ -6639,7 +6676,7 @@ window.prepareAndOpenFinishModal = async function() {
         }
 
         const arrIata = window.currentLiveFlight.arrival;
-        const faId = window.currentLiveFlight.fa_flight_id;
+        let faId = window.currentLiveFlight.fa_flight_id;
 
         // 1. Wetter laden
         if (arrIata) {
@@ -6647,8 +6684,22 @@ window.prepareAndOpenFinishModal = async function() {
             if (freshWeather) window.currentLiveFlight.weather_arr = freshWeather;
         }
 
-        // 2. 🚀 NEU: GPS-Track endgültig laden, wenn der Flug landet!
-        if (faId) {
+        // 2. 🚀 FALLBACK: Falls fa_flight_id noch fehlt (z.B. Wochen vorher angelegt), jetzt nachladen!
+        if (!faId && window.currentLiveFlight.flightNumber && window.currentLiveFlight.date) {
+            const cleanNum = window.currentLiveFlight.flightNumber.replace(/\s+/g, '').toUpperCase();
+            const faUrl = `${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-flight?flight_number=${cleanNum}&date=${window.currentLiveFlight.date}&dep=${window.currentLiveFlight.departure}&arr=${window.currentLiveFlight.arrival}`;
+            const faRes = await fetch(faUrl);
+            if (faRes.ok) {
+                const faArr = await faRes.json();
+                if (faArr && faArr.length > 0 && faArr[0].fa_flight_id) {
+                    faId = faArr[0].fa_flight_id;
+                    window.currentLiveFlight.fa_flight_id = faId;
+                }
+            }
+        }
+
+        // 3. GPS-Track endgültig laden, wenn noch nicht vorhanden
+        if (faId && (!window.currentLiveFlight.gps_track || window.currentLiveFlight.gps_track.length === 0)) {
             console.log("📍 Lade finalen GPS-Track für das Archiv...");
             const trackUrl = `${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-track?fa_flight_id=${encodeURIComponent(faId)}`;
             const trackRes = await fetch(trackUrl);
@@ -6822,6 +6873,7 @@ window.finishLiveFlight = async function() {
         const updatePayload = { status: 'archived' };
         
         // Wetter und GPS mitspeichern, falls in prepareAndOpenFinishModal geladen
+        if (window.currentLiveFlight.fa_flight_id) updatePayload.fa_flight_id = window.currentLiveFlight.fa_flight_id;
         if (window.currentLiveFlight.weather_arr) updatePayload.weather_arr = window.currentLiveFlight.weather_arr;
         if (window.currentLiveFlight.gps_track) updatePayload.gps_track = window.currentLiveFlight.gps_track;
 
@@ -7584,82 +7636,82 @@ window.checkRadarEmptyState = function() {
 // ==========================================
 window.silentPostFlightSync = async function(allFlights) {
     if (!allFlights || allFlights.length === 0) return;
-    
-    const todayStr = new Date().toISOString().split('T')[0];
-    const lastSync = localStorage.getItem('lastSilentSync');
-    
-    // Nur 1x pro Tag ausführen!
-    if (lastSync === todayStr) return; 
 
-    // Berechne "Gestern"
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.getFullYear() + '-' + String(yesterday.getMonth() + 1).padStart(2, '0') + '-' + String(yesterday.getDate()).padStart(2, '0');
-    
-    // Gibt es Flüge von gestern?
-    const yesterdaysFlights = allFlights.filter(f => (f.date || f.flightDate || f.flight_date) === yesterdayStr);
-    
-    if (yesterdaysFlights.length === 0) {
-        localStorage.setItem('lastSilentSync', todayStr);
-        return;
-    }
+    const now = new Date();
+    const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
 
-    console.log("🔄 Starte Silent-Sync für gestrige Flüge, um finale Daten zu sichern...", yesterdaysFlights);
+    const sevenDaysAgo = new Date(now);
+    sevenDaysAgo.setDate(now.getDate() - 7);
+    const sevenDaysAgoStr = sevenDaysAgo.getFullYear() + '-' + String(sevenDaysAgo.getMonth() + 1).padStart(2, '0') + '-' + String(sevenDaysAgo.getDate()).padStart(2, '0');
 
-    for (const flight of yesterdaysFlights) {
+    // Kandidaten: Letzte 7 Tage ohne GPS-Track (für heute nur, wenn bereits gelandet/archiviert)
+    const candidates = allFlights.filter(f => {
+        const fDate = f.date || f.flightDate || f.flight_date;
+        if (!fDate || fDate < sevenDaysAgoStr || fDate > todayStr) return false;
+        if (fDate === todayStr && f.status !== 'landed' && f.status !== 'archived') return false;
+        if (f.gps_track && f.gps_track.length > 1) return false;
+
+        const fId = f.id || f.flight_id;
+        if (localStorage.getItem(`gps_sync_tried_${fId}`) === todayStr) return false;
+
+        return Boolean(f.flightNumber || f.fa_flight_id);
+    });
+
+    if (candidates.length === 0) return;
+
+    console.log(`🔄 Starte Silent-Sync für ${candidates.length} Flüge ohne GPS-Track...`, candidates);
+
+    // Max. 3 Flüge pro App-Start nachladen, um API-Quotas zu schonen
+    for (const flight of candidates.slice(0, 3)) {
+        const fId = flight.id || flight.flight_id;
+        localStorage.setItem(`gps_sync_tried_${fId}`, todayStr);
+
         try {
-            const flightNum = flight.flightNumber || flight.flightLogNumber;
-            if (!flightNum) continue;
+            let faId = flight.fa_flight_id || null;
+            let updates = {};
 
-            const cleanFlightNum = flightNum.toString().replace(/\s+/g, '').toUpperCase();
-            
-            // 🚀 BUGHUNT FIX: Auf neue FlightAware-API umgeleitet
-            const response = await fetch(`${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-flight?flight_number=${cleanFlightNum}&date=${yesterdayStr}&dep=${flight.departure}&arr=${flight.arrival}`);
-            
-            if (response.ok) {
-                const flightsArray = await response.json();
-                
-                if (flightsArray && flightsArray.length > 0) {
-                    const data = flightsArray[0];
-                    let updates = {};
-                    
-                    // Wir aktualisieren die tatsächlichen Flugzeiten, falls wir sie noch nicht haben
-                    if (data.actual_out) updates.dep_actual_ts = Math.floor(new Date(data.actual_out).getTime() / 1000);
-                    if (data.actual_in || data.actual_on) updates.arr_actual_ts = Math.floor(new Date(data.actual_in || data.actual_on).getTime() / 1000);
-
-                    if (data.fa_duration_minutes) {
-                        updates.fa_duration_minutes = data.fa_duration_minutes;
-                        updates.time = null;
-                    }
-                    
-                    // 🚀 NEU: Den fertigen GPS-Track für immer ins Archiv laden!
-                    if (data.fa_flight_id && !flight.gps_track) {
-                        try {
-                            const trackRes = await fetch(`${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-track?fa_flight_id=${encodeURIComponent(data.fa_flight_id)}`);
-                            if (trackRes.ok) {
-                                const trackData = await trackRes.json();
-                                if (trackData.positions && trackData.positions.length > 1) {
-                                    updates.gps_track = trackData.positions
-                                        .filter(p => p.latitude && p.longitude)
-                                        .map(p => [p.latitude, p.longitude]);
-                                }
-                            }
-                        } catch(e) { console.warn("GPS-Sync Fehler", e); }
-                    }
-                    
-                    if (Object.keys(updates).length > 0 && typeof supabaseClient !== 'undefined') {
-                        await supabaseClient.from('flights').update(updates).eq('flight_id', flight.id || flight.flight_id);
-                        console.log(`✅ Silent-Sync erfolgreich für Flug ${flightNum}!`);
+            if (!faId && flight.flightNumber) {
+                const cleanFlightNum = flight.flightNumber.toString().replace(/\s+/g, '').toUpperCase();
+                const response = await fetch(`${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-flight?flight_number=${cleanFlightNum}&date=${flight.date}&dep=${flight.departure}&arr=${flight.arrival}`);
+                if (response.ok) {
+                    const flightsArray = await response.json();
+                    if (flightsArray && flightsArray.length > 0) {
+                        const data = flightsArray[0];
+                        if (data.fa_flight_id) {
+                            faId = data.fa_flight_id;
+                            updates.fa_flight_id = faId;
+                        }
+                        if (data.actual_out) updates.dep_actual_ts = Math.floor(new Date(data.actual_out).getTime() / 1000);
+                        if (data.actual_in || data.actual_on) updates.arr_actual_ts = Math.floor(new Date(data.actual_in || data.actual_on).getTime() / 1000);
+                        if (data.fa_duration_minutes) {
+                            updates.fa_duration_minutes = data.fa_duration_minutes;
+                            updates.time = null;
+                        }
                     }
                 }
+            }
+
+            if (faId) {
+                const trackRes = await fetch(`${typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : ''}/.netlify/functions/fetch-fa-track?fa_flight_id=${encodeURIComponent(faId)}`);
+                if (trackRes.ok) {
+                    const trackData = await trackRes.json();
+                    if (trackData.positions && trackData.positions.length > 1) {
+                        updates.gps_track = trackData.positions
+                            .filter(p => p.latitude && p.longitude)
+                            .map(p => [p.latitude, p.longitude]);
+                    }
+                }
+            }
+
+            if (Object.keys(updates).length > 0 && typeof supabaseClient !== 'undefined') {
+                await supabaseClient.from('flights').update(updates).eq('flight_id', fId);
+                Object.assign(flight, updates);
+                console.log(`✅ Silent-Sync erfolgreich für Flug ${flight.flightNumber || fId}!`);
             }
         } catch (e) {
             console.warn("Silent Sync fehlgeschlagen für", flight, e);
         }
     }
-    
-    // Sync für heute abhaken
-    localStorage.setItem('lastSilentSync', todayStr);
 };
 
 // ==========================================
