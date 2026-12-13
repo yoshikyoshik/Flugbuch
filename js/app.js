@@ -796,29 +796,6 @@ window.logFlight = async function () {
   }
   // ----------------------------------------
 
-  // --- ✅ NEU: FLUG-LIMIT PRÜFEN ---
-  // Wir holen kurz die Liste der Flüge, um zu zählen
-  const allFlights = await getFlights();
-
-  if (currentUserSubscription === "free" && allFlights.length >= 15) {
-    /*
-		showMessage(
-            getTranslation("messages.limitTitle") || "Limit erreicht", 
-            getTranslation("messages.limitBody") || "Bitte upgrade auf Pro für unbegrenzte Flüge.", 
-            "error"
-        );
-		*/
-
-    // ✅ NEUE VARIANTE: Modal öffnen!
-    openPremiumModal();
-
-    // Button wieder freigeben
-    logButton.textContent =
-      getTranslation("logFlightNewFlight") || "Flug loggen";
-    logButton.disabled = false;
-    return; // Funktion abbrechen
-  }
-  // --- ENDE NEU ---
 
   // --- ✅ NEU: FOTO-UPLOAD (Nur für Pro) ---
   let filesToUpload = Array.from(document.getElementById("flightPhoto").files);
@@ -2587,48 +2564,11 @@ async function handleImport(event) {
 
 // app.js - showImportDecisionModal (KORRIGIERT)
 
-// WICHTIG: Achte auf 'importedTrips = []' in der Klammer!
 function showImportDecisionModal(incomingFlights, importedTrips = [], currentDbCount = 0) {
   const incomingCount = incomingFlights.length;
-  const isFree = (typeof currentUserSubscription !== 'undefined' && currentUserSubscription !== "pro");
-
-  // Berechnen, wie viele Flüge bei welcher Aktion maximal erlaubt sind
-  const replaceAllowed = isFree ? Math.min(15, incomingCount) : incomingCount;
-  const availableSlots = isFree ? Math.max(0, 15 - currentDbCount) : incomingCount;
-  const appendAllowed = isFree ? Math.min(availableSlots, incomingCount) : incomingCount;
-
   const title = getTranslation("import.modalTitle") || "Import Optionen";
   const bodyTpl = getTranslation("import.modalBody") || "Gefunden: {count} Flüge.";
   const bodyText = bodyTpl.replace("{count}", incomingCount);
-
-  // Warn-Banner für Free-Nutzer
-  let upsellHtml = "";
-  if (isFree && (incomingCount > replaceAllowed || incomingCount > appendAllowed)) {
-      upsellHtml = `
-        <div class="mt-4 p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 dark:border-yellow-800 dark:from-yellow-900/30 dark:to-orange-900/30 rounded-lg">
-            <p class="text-sm text-yellow-800 dark:text-yellow-300 font-medium flex items-start gap-2">
-                <span class="text-lg">⚠️</span> 
-                <span>${getTranslation("import.freeTierWarning") || "Du bist im <b>Free-Tarif</b> (Maximal 15 Flüge gesamt)."}</span>
-            </p>
-            <button onclick="closeInfoModal(); openPremiumModal()" class="mt-3 w-full py-2 bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-extrabold rounded-md shadow-sm transition transform hover:scale-[1.02]">
-                🚀 ${getTranslation("import.unlockPro") || "PRO freischalten für alle Flüge!"}
-            </button>
-        </div>
-      `;
-  }
-
-  // Hinzufügen-Button dynamisch gestalten (Sperren, wenn voll)
-  let appendButtonClass = "w-full p-4 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/20 dark:border-indigo-800 rounded-lg text-left transition";
-  let appendTitleClass = "font-bold text-indigo-700 dark:text-indigo-400 mb-1 flex items-center";
-  let appendText = (getTranslation("import.optionAppendTitle") || "➕ Hinzufügen") + (isFree ? ` (${appendAllowed} möglich)` : "");
-  let appendDisabled = "";
-
-  if (isFree && appendAllowed <= 0) {
-      appendButtonClass = "w-full p-4 border border-gray-200 bg-gray-50 dark:bg-gray-800 dark:border-gray-700 rounded-lg text-left opacity-50 cursor-not-allowed";
-      appendTitleClass = "font-bold text-gray-500 dark:text-gray-400 mb-1 flex items-center";
-      appendText = "➕ Hinzufügen (Limit erreicht)";
-      appendDisabled = "disabled";
-  }
 
   const content = `
     <div class="space-y-4">
@@ -2637,21 +2577,19 @@ function showImportDecisionModal(incomingFlights, importedTrips = [], currentDbC
         <br><span class="text-sm text-gray-500">${(getTranslation("import.currentSaved") || "Aktuell gespeichert: {count} Flüge.").replace("{count}", currentDbCount)}</span>
       </p>
 
-      ${upsellHtml}
-
       <div class="grid grid-cols-1 gap-3 mt-4">
         <button id="btn-import-replace" class="w-full p-4 border border-red-200 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 rounded-lg text-left group transition">
           <div class="font-bold text-red-700 dark:text-red-400 mb-1 flex items-center">
-             ${getTranslation("import.optionReplaceTitle") || "⚠️ Alles Ersetzen"} ${isFree ? `(Max. ${replaceAllowed})` : ""}
+             ${getTranslation("import.optionReplaceTitle") || "⚠️ Alles Ersetzen"}
           </div>
           <div class="text-sm text-red-600/80 dark:text-red-400/70">
             ${getTranslation("import.optionReplaceDesc") || "Löscht ALLE deine aktuellen Flüge und ersetzt sie."}
           </div>
         </button>
 
-        <button id="btn-import-append" class="${appendButtonClass}" ${appendDisabled}>
-          <div class="${appendTitleClass}">
-             ${appendText}
+        <button id="btn-import-append" class="w-full p-4 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/20 dark:border-indigo-800 rounded-lg text-left transition">
+          <div class="font-bold text-indigo-700 dark:text-indigo-400 mb-1 flex items-center">
+             ${getTranslation("import.optionAppendTitle") || "➕ Hinzufügen"}
           </div>
           <div class="text-sm text-indigo-600/80 dark:text-indigo-400/70">
             ${getTranslation("import.optionAppendDesc") || "Fügt neue Flüge unten an."}
@@ -2671,18 +2609,13 @@ function showImportDecisionModal(incomingFlights, importedTrips = [], currentDbC
   document.getElementById("info-modal-content").innerHTML = content;
   openInfoModal();
 
-  // Wir übergeben das genau ausgerechnete Limit an die Ausführungsfunktion!
-  document.getElementById("btn-import-replace").onclick = () => executeImport(incomingFlights, 'replace', importedTrips, replaceAllowed);
-  
-  const btnAppend = document.getElementById("btn-import-append");
-  if (btnAppend && !appendDisabled) {
-      btnAppend.onclick = () => executeImport(incomingFlights, 'append', importedTrips, appendAllowed);
-  }
+  document.getElementById("btn-import-replace").onclick = () => executeImport(incomingFlights, 'replace', importedTrips);
+  document.getElementById("btn-import-append").onclick = () => executeImport(incomingFlights, 'append', importedTrips);
 }
 
 // app.js - executeImport (Final & Silent)
 
-async function executeImport(flightsData, mode, importedTripsSource = [], allowedCount = null) {
+async function executeImport(flightsData, mode, importedTripsSource = []) {
   closeInfoModal();
   const { data: userData } = await supabaseClient.auth.getUser();
   if (!userData?.user) return;
@@ -2691,27 +2624,8 @@ async function executeImport(flightsData, mode, importedTripsSource = [], allowe
   showMessage(getTranslation("import.processing") || "Import läuft...", getTranslation("import.writing") || "Schreibe Daten...", "info");
 
   try {
-    // --- 🚨 NEU: HARTES LIMIT ANWENDEN ---
     let finalFlightsToProcess = flightsData;
     
-    // Wenn ein Limit übergeben wurde und wir zu viele Flüge haben
-    if (allowedCount !== null && finalFlightsToProcess.length > allowedCount) {
-        // Sortieren, damit wir die neuesten behalten
-        finalFlightsToProcess.sort((a, b) => new Date(b.date) - new Date(a.date));
-        // Array radikal abschneiden
-        finalFlightsToProcess = finalFlightsToProcess.slice(0, allowedCount);
-    }
-
-    if (finalFlightsToProcess.length === 0 && mode === 'append') {
-        showMessage(
-            getTranslation("messages.limitTitle") || "Limit erreicht", 
-            getTranslation("import.maxFlightsReached") || "Du hast bereits die maximale Anzahl an Flügen gespeichert.", 
-            "info"
-        );
-        return;
-    }
-    // ------------------------------------
-
     // 1. CLEANUP BEI REPLACE
     if (mode === 'replace') {
       await supabaseClient.from("flights").delete().eq("user_id", userId);
@@ -3330,14 +3244,25 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
     }
 
-    // 📱 Play-Store-Banner auf dem Startscreen ausblenden, wenn wir BEREITS in der nativen App sind!
+    // 📱 Play-Store-Banner & Web-Landingpage ausblenden, wenn wir BEREITS in der nativen App sind!
     if (typeof isNativeApp === 'function' && isNativeApp()) {
         const playBadge = document.getElementById('web-playstore-badge');
+        const webShowcase = document.getElementById('web-landing-showcase');
         if (playBadge) playBadge.classList.add('hidden');
+        if (webShowcase) webShowcase.classList.add('hidden');
     }
+
+    // 🖼️ Showcase-Screenshots passend zur Sprache (DE oder EN) laden
+    window.updateLandingShowcaseImages = function(lang) {
+        const folder = lang === 'de' ? 'de' : 'en';
+        document.querySelectorAll('#web-landing-showcase img[data-showcase]').forEach(img => {
+            img.src = `pictures/showcase/${folder}/${img.dataset.showcase}`;
+        });
+    };
 
   const preferredLanguage = localStorage.getItem("preferredLanguage") || "de";
   await setLanguage(preferredLanguage);
+  window.updateLandingShowcaseImages(preferredLanguage);
 
   // --- Check: Hat der User die Import-Werbung weggedrückt? ---
   if (localStorage.getItem('hideImportPromo') === 'true') {
@@ -4813,18 +4738,26 @@ window.viewFlightDetails = async function(id, isSwitching = false, customScope =
         }
     }
 
-    // --- 9. NEU: Wischgesten (SWIPE) für Handys anbinden ---
+    // --- 9. NEU: Wischgesten (SWIPE) für Handys anbinden (ignoriert horizontales Foto-Scrollen!) ---
     const modalContent = document.getElementById('fd-modal-content');
     if (modalContent && !modalContent.dataset.swipeBound) {
         let touchstartX = 0;
         let touchstartY = 0;
+        let ignoreSwipe = false;
 
         modalContent.addEventListener('touchstart', e => {
+            // Wenn der Touch in der Fotogalerie startet, NICHT zum nächsten Flug swipen!
+            ignoreSwipe = Boolean(e.target.closest('#fd-user-photos-container, #fd-user-photos'));
             touchstartX = e.changedTouches[0].screenX;
             touchstartY = e.changedTouches[0].screenY;
         }, {passive: true});
 
         modalContent.addEventListener('touchend', e => {
+            if (ignoreSwipe) {
+                ignoreSwipe = false;
+                return;
+            }
+
             const touchendX = e.changedTouches[0].screenX;
             const touchendY = e.changedTouches[0].screenY;
             
@@ -4836,14 +4769,12 @@ window.viewFlightDetails = async function(id, isSwitching = false, customScope =
                     // Nach links wischen -> Neuerer Flug
                     if (window.currentSwipeIndex < window.currentSwipeFlights.length - 1) {
                         const nextF = window.currentSwipeFlights[window.currentSwipeIndex + 1];
-                        // 🚀 NEU: Nutzt die Switch-Animation
                         switchFlightCard(nextF.id || nextF.flight_id, 'left');
                     }
                 } else {
                     // Nach rechts wischen -> Älterer Flug
                     if (window.currentSwipeIndex > 0) {
                         const prevF = window.currentSwipeFlights[window.currentSwipeIndex - 1];
-                        // 🚀 NEU: Nutzt die Switch-Animation
                         switchFlightCard(prevF.id || prevF.flight_id, 'right');
                     }
                 }
@@ -6179,11 +6110,11 @@ window.renderCurrentLiveFlight = function() {
     const makeInteractiveIata = (iata) => {
         if (iata === "???") return iata;
         return `
-            <span class="cursor-pointer hover:text-primary dark:hover:text-cyan-accent transition-colors duration-200 inline-flex items-start" 
+            <span class="cursor-pointer hover:text-primary dark:hover:text-cyan-300 transition-colors duration-200 inline-flex items-start" 
                   onclick="openAirportWebsite('${iata}', event)" 
                   title="Flughafen-Webseite öffnen">
                 ${iata}
-                <span class="material-symbols-outlined text-lg md:text-2xl opacity-40 hover:opacity-100 ml-1 mt-1">language</span>
+                <span class="material-symbols-outlined text-sm sm:text-lg md:text-2xl opacity-40 hover:opacity-100 ml-0.5 mt-0.5">language</span>
             </span>
         `;
     };
@@ -6202,9 +6133,14 @@ window.renderCurrentLiveFlight = function() {
         airlineEl.textContent = getTranslation("live.unknownAirline") || "Unbekannte Airline";
     }
 
-    // Flugdauer formatieren
-    let durationStr = window.formatFlightDuration(flight);
-    durationStr = durationStr.replace(/Std\.?/g, 'h').replace(/Min\.?/g, 'm').replace(/\s+/g, ' ');
+    // Flugdauer kompakt formatieren (für DE, EN, ES, RU & ZH – immer einzeilig)
+    let durationStr = window.formatFlightDuration(flight) || "-";
+    durationStr = durationStr
+        .replace(/(\d+)\s*(Std\.?|Hrs\.?|Hr\.?|Horas|h|ч\.?|小时)/gi, '$1h')
+        .replace(/(\d+)\s*(Min\.?|m|мин\.?|分)/gi, '$1m')
+        .replace(/^0h\s+/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
     document.getElementById('live-flight-duration').textContent = durationStr;
 
     const logoEl = document.getElementById('live-airline-logo');

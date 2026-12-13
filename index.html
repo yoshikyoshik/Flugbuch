@@ -16,9 +16,15 @@
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>AvioSphere - Flight Log & 3D Tracker</title>
+    <title>AvioSphere – 3D Flight Logbook, Live Tracker & Aviation Passport (Android & Web)</title>
+    <meta name="description" content="Log unlimited flights for free, explore your routes on an interactive 3D globe, collect digital passport stamps, and track flights live. The Flighty alternative for Android & Web with CSV import from App in the Air, Flightradar24 & OpenFlights." />
+    <meta property="og:title" content="AvioSphere – Your Flight World in 3D" />
+    <meta property="og:description" content="3D Flight Logbook, Live Airport Radar, real GPS tracks & Digital Aviation Passport for Android and Web." />
+    <meta property="og:image" content="https://aviosphere.com/pictures/showcase/feature_en.jpg" />
+    <meta property="og:url" content="https://aviosphere.com/" />
+    <meta property="og:type" content="website" />
 	
-	<link rel="icon" href="pictures/logo.png?v=2" type="image/png">
+	<link rel="icon" href="pictures/logo.png?v=3" type="image/png">
 
     <link
       rel="stylesheet"
@@ -102,60 +108,189 @@
   </head>
 
   <body class="bg-background dark:bg-gray-900 text-on-surface dark:text-gray-200 min-h-screen font-sans transition-colors duration-500 antialiased">
-    <div id="auth-container" class="relative min-h-screen w-full bg-gradient-to-br from-indigo-900 via-indigo-700 to-indigo-900 overflow-hidden flex flex-col justify-between items-center transition-all duration-500 font-display">
+        <div id="auth-container" class="relative min-h-screen w-full bg-[#090e1c] bg-gradient-to-b from-[#0b1120] via-[#131b3a] to-[#090e1c] overflow-x-hidden flex flex-col justify-between items-center transition-all duration-500 font-display text-white">
       
-      <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-indigo-500 rounded-full mix-blend-overlay filter blur-3xl opacity-50"></div>
-      <div class="absolute bottom-[20%] right-[-10%] w-72 h-72 bg-purple-500 rounded-full mix-blend-overlay filter blur-3xl opacity-50"></div>
+      <!-- Hintergrund-Glows -->
+      <div class="absolute top-[-8%] left-[-10%] w-96 h-96 bg-indigo-500/30 rounded-full filter blur-3xl pointer-events-none"></div>
+      <div class="absolute top-[18%] right-[-10%] w-80 h-80 bg-cyan-500/20 rounded-full filter blur-3xl pointer-events-none"></div>
 
-      <div class="w-full flex justify-end px-6 pt-12 pb-4 relative z-20">
-        <div class="flex gap-2 text-white/80 text-xs font-bold bg-white/10 px-3 py-1.5 rounded-full backdrop-blur-md border border-white/20 shadow-sm">
-            <button onclick="setLanguage('de')" class="hover:text-white transition">DE</button>
-            <span class="opacity-50">|</span>
-            <button onclick="setLanguage('en')" class="hover:text-white transition">EN</button>
+      <!-- TOP BAR: Alle 5 Sprachen -->
+      <div class="w-full max-w-6xl flex justify-between items-center px-6 pt-8 pb-4 relative z-20">
+        <div class="flex items-center gap-2.5">
+          <img src="pictures/logo.png?v=3" alt="AvioSphere" class="w-8 h-8 rounded-lg shadow-md">
+          <span class="font-display font-black tracking-tight text-white/95 text-base">AvioSphere</span>
+        </div>
+        <div class="flex gap-2 text-white/80 text-xs font-bold bg-white/10 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/15 shadow-sm">
+          <button onclick="setLanguage('de'); updateLandingShowcaseImages('de');" class="hover:text-cyan-300 transition">DE</button>
+          <span class="opacity-30">|</span>
+          <button onclick="setLanguage('en'); updateLandingShowcaseImages('en');" class="hover:text-cyan-300 transition">EN</button>
+          <span class="opacity-30">|</span>
+          <button onclick="setLanguage('es'); updateLandingShowcaseImages('en');" class="hover:text-cyan-300 transition">ES</button>
+          <span class="opacity-30">|</span>
+          <button onclick="setLanguage('ru'); updateLandingShowcaseImages('en');" class="hover:text-cyan-300 transition">RU</button>
+          <span class="opacity-30">|</span>
+          <button onclick="setLanguage('zh'); updateLandingShowcaseImages('en');" class="hover:text-cyan-300 transition">ZH</button>
         </div>
       </div>
 
-      <div class="relative z-10 flex flex-col items-center text-center px-6 -mt-10">
-        <img src="pictures/logo.png" alt="AvioSphere Logo" class="w-28 h-28 md:w-32 md:h-32 rounded-3xl shadow-2xl mb-8 transform hover:scale-105 transition duration-300 ring-4 ring-white/20">
-        <h1 class="text-5xl md:text-7xl font-display font-black text-white tracking-tight drop-shadow-lg mb-4">AvioSphere</h1>
-        <p class="text-indigo-100 text-lg md:text-xl font-medium max-w-sm drop-shadow-md" data-i18n="landing.subheadline">
-          Das ultimative digitale Flugbuch für Vielflieger und Enthusiasten.
+      <!-- HERO SECTION (In der nativen App = kompakter Vollbild-Startscreen) -->
+      <section class="relative z-10 w-full max-w-5xl px-6 pt-8 pb-12 flex flex-col items-center text-center">
+        <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-400/10 border border-cyan-400/30 text-cyan-300 text-[11px] font-extrabold uppercase tracking-widest mb-6" data-i18n="landing.heroBadge">
+          ✈️ 100% Kostenlos starten • Unbegrenzte Flüge
+        </span>
+
+        <img src="pictures/logo.png?v=3" alt="AvioSphere Logo" class="w-24 h-24 md:w-28 md:h-28 rounded-3xl shadow-2xl mb-6 transform hover:scale-105 transition duration-300">
+
+        <h1 class="text-4xl sm:text-5xl md:text-6xl font-display font-black text-white tracking-tight leading-[1.08] max-w-3xl mb-4" data-i18n="landing.heroTitle">
+          Deine Flugwelt in 3D.
+        </h1>
+        <p class="text-indigo-100/80 text-base md:text-xl font-medium max-w-xl mb-8 leading-relaxed" data-i18n="landing.subheadline">
+          Das moderne Flugbuch, Live-Radar & digitaler Reisepass mit echten GPS-Flugpfaden – für Android und Web.
         </p>
+
+        <!-- HAUPT-AKTIONEN -->
+        <div class="w-full max-w-md space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button data-i18n="landing.loginBtn" onclick="toggleAuthSheet(true)" class="w-full py-3.5 px-5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 flex items-center justify-center text-slate-950 font-display font-black text-base rounded-2xl shadow-xl transform hover:-translate-y-0.5 transition-all">
+            Login / Registrieren
+            </button>
+            <button id="demo-btn" class="w-full py-3.5 px-5 bg-indigo-500/20 border border-indigo-300/40 flex items-center justify-center text-white font-display font-bold text-base rounded-2xl backdrop-blur-md hover:bg-indigo-500/35 transition-all">
+              <span class="mr-1.5">🚀</span> <span data-i18n="demo.btn">Live-Demo testen</span>
+            </button>
+          </div>
+
+          <!-- 📱 GOOGLE PLAY BADGE (Nur im Webbrowser sichtbar) -->
+          <div id="web-playstore-badge" class="pt-1 flex flex-col items-center">
+            <a href="https://play.google.com/store/apps/details?id=com.manab.flightbook" 
+               target="_blank" 
+               rel="noopener noreferrer"
+               class="group flex items-center gap-3.5 px-5 py-2.5 rounded-2xl bg-black/50 hover:bg-black/75 border border-white/20 hover:border-cyan-400/50 backdrop-blur-md shadow-lg transition-all duration-200 hover:-translate-y-0.5 w-full justify-center">
+              <svg class="w-7 h-7 shrink-0 transition-transform group-hover:scale-105" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+                <path fill="#4db6ac" d="M73.9 27.6C65.1 36.7 60 50.8 60 68.6v374.8c0 17.8 5.1 31.9 13.9 41l6.8 6.6L290.9 281v-50L80.7 21l-6.8 6.6z"/>
+                <path fill="#dce775" d="M360.9 351.2L290.9 281v-50l70-70.2 15.8 9.1 83.3 47.3c23.8 13.5 23.8 35.6 0 49.1l-83.3 47.3-15.8 8.6z"/>
+                <path fill="#d32f2f" d="M376.7 342.6L290.9 256 73.9 484.4c9.7 10.3 25.7 11.6 43.8 1.3l259-143.1z"/>
+                <path fill="#fbc02d" d="M376.7 169.4L117.7 26.3c-18.1-10.3-34.1-9-43.8 1.3L290.9 256l85.8-86.6z"/>
+              </svg>
+              <div class="text-left leading-tight">
+                <span class="block text-[9px] font-bold uppercase tracking-widest text-indigo-200/80" data-i18n="landing.getItOn">JETZT BEI</span>
+                <span class="block text-base font-display font-black text-white tracking-tight">Google Play</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 🌐 WEB-SCHAUFENSTER (Wird in der installierten Android-App automatisch ausgeblendet!) -->
+      <div id="web-landing-showcase" class="relative z-10 w-full max-w-6xl px-5 pb-16 space-y-20">
+
+        <!-- 1. SCREENSHOT-GALERIE (Deine 5 neuen Store-Grafiken) -->
+        <section>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <img data-showcase="01_globe.jpg" src="pictures/showcase/de/01_globe.jpg" alt="AvioSphere 3D Globe" class="w-full rounded-2xl border border-white/15 shadow-2xl hover:-translate-y-1.5 transition-transform duration-300" loading="lazy">
+            <img data-showcase="02_passport.jpg" src="pictures/showcase/de/02_passport.jpg" alt="AvioSphere Digital Passport" class="w-full rounded-2xl border border-amber-400/25 shadow-2xl hover:-translate-y-1.5 transition-transform duration-300" loading="lazy">
+            <img data-showcase="03_boardingpass.jpg" src="pictures/showcase/de/03_boardingpass.jpg" alt="Digital Boarding Pass & GPS Track" class="w-full rounded-2xl border border-white/15 shadow-2xl hover:-translate-y-1.5 transition-transform duration-300" loading="lazy">
+            <img data-showcase="04_radar.jpg" src="pictures/showcase/de/04_radar.jpg" alt="Live Airport Radar & METAR" class="w-full rounded-2xl border border-white/15 shadow-2xl hover:-translate-y-1.5 transition-transform duration-300" loading="lazy">
+            <img data-showcase="05_analytics.jpg" src="pictures/showcase/de/05_analytics.jpg" alt="Flight Statistics & Analytics" class="hidden sm:block w-full rounded-2xl border border-white/15 shadow-2xl hover:-translate-y-1.5 transition-transform duration-300" loading="lazy">
+          </div>
+        </section>
+
+        <!-- 2. WECHSLER & SEO-SEKTION (Flighty Android Alternative & 1-Klick CSV-Import) -->
+        <section class="bg-gradient-to-br from-indigo-950/90 via-slate-900/90 to-slate-950 border border-indigo-400/25 rounded-[2rem] p-7 sm:p-10 shadow-2xl">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+            <div class="text-left space-y-4">
+              <span class="inline-block text-[11px] font-black uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full" data-i18n="landing.switchBadge">
+                Wechsle in 10 Sekunden
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-display font-black text-white leading-tight" data-i18n="landing.switchTitle">
+                Du suchst eine Flighty-Alternative für Android oder ein Zuhause nach App in the Air?
+              </h2>
+              <p class="text-sm sm:text-base text-indigo-100/75 leading-relaxed" data-i18n="landing.switchDesc">
+                Importiere dein bestehendes Flugbuch aus <strong class="text-white">App in the Air</strong>, <strong class="text-white">myFlightradar24</strong> oder <strong class="text-white">OpenFlights</strong> per 1-Klick-CSV – komplett kostenlos und ohne Flug-Limit. AvioSphere ergänzt automatisch Flughäfen, Distanzen, Airline-Logos und deinen digitalen Reisepass.
+              </p>
+              <div class="flex flex-wrap gap-2 pt-2">
+                <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-cyan-300">✓ App in the Air CSV</span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-cyan-300">✓ myFlightradar24 CSV</span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-cyan-300">✓ OpenFlights CSV</span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-emerald-300">✓ Web & Android Sync</span>
+              </div>
+            </div>
+
+            <!-- 4 Kern-Vorteile als Karten -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+              <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
+                <div class="text-2xl mb-2">🛂</div>
+                <h3 class="font-bold text-white text-sm mb-1" data-i18n="landing.card1Title">Digitaler Reisepass & PDF</h3>
+                <p class="text-xs text-indigo-200/70 leading-relaxed" data-i18n="landing.card1Desc">Sammle echte Länder-Stempel, verfolge deinen Welt-Fortschritt und drucke dein Flugbuch als PDF.</p>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
+                <div class="text-2xl mb-2">🛰️</div>
+                <h3 class="font-bold text-white text-sm mb-1" data-i18n="landing.card2Title">Echte GPS-Flugpfade</h3>
+                <p class="text-xs text-indigo-200/70 leading-relaxed" data-i18n="landing.card2Desc">Sieh die tatsächlich geflogene Route inklusive Kurven & Anflügen statt nur gerader Luftlinien.</p>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
+                <div class="text-2xl mb-2">📡</div>
+                <h3 class="font-bold text-white text-sm mb-1" data-i18n="landing.card3Title">Live-Radar & METAR</h3>
+                <p class="text-xs text-indigo-200/70 leading-relaxed" data-i18n="landing.card3Desc">Gates, Terminals, Gepäckband, Piloten-Wetter und Push-Benachrichtigungen direkt am Flugtag.</p>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
+                <div class="text-2xl mb-2">🌱</div>
+                <h3 class="font-bold text-white text-sm mb-1" data-i18n="landing.card4Title">Analytics, Wrapped & CO₂</h3>
+                <p class="text-xs text-indigo-200/70 leading-relaxed" data-i18n="landing.card4Desc">Alle Rekorde, 3D-Badges, dein Jahresrückblick und exakte CO₂-Bilanz inkl. Ausgleichs-Option.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. FAIR & TRANSPARENT: FREE VS PRO -->
+        <section class="text-center space-y-6">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-display font-black text-white" data-i18n="landing.pricingTitle">Kostenlos starten – ganz ohne Flug-Limit</h2>
+            <p class="text-sm text-indigo-200/70 mt-2" data-i18n="landing.pricingSub">Logge so viele Flüge wie du willst. Upgrade nur, wenn du Lust auf 3D, PDF & Live-Automatik hast.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto text-left">
+            <div class="bg-white/5 border border-white/15 rounded-3xl p-6 space-y-3">
+              <div class="flex justify-between items-center">
+                <span class="text-lg font-black text-white">Free</span>
+                <span class="text-lg font-black text-emerald-400" data-i18n="landing.freePrice">0 €</span>
+              </div>
+              <ul class="space-y-2 text-xs text-indigo-100/80 pt-2">
+                <li data-i18n="landing.freeItem1">✓ Unbegrenzte Flüge & Reisen loggen</li>
+                <li data-i18n="landing.freeItem2">✓ Unbegrenzter CSV- & JSON-Import / Export</li>
+                <li data-i18n="landing.freeItem3">✓ AvioSphere Passport mit Länder-Stempeln & 2D-Karte</li>
+                <li data-i18n="landing.freeItem4">✓ Statistiken, Charts, Wrapped, Badges & 1 Live-Airport/Tag</li>
+              </ul>
+            </div>
+
+            <div class="bg-gradient-to-br from-indigo-600/30 to-amber-500/15 border-2 border-amber-400/50 rounded-3xl p-6 space-y-3 shadow-xl">
+              <div class="flex justify-between items-center">
+                <span class="text-lg font-black text-amber-300">AvioSphere PRO ✨</span>
+                <span class="text-xs sm:text-sm font-black text-white text-right" data-i18n="landing.proPrice">17,99 € / Jahr · 2,99 € / Mo</span>
+              </div>
+              <ul class="space-y-2 text-xs text-white/90 pt-2">
+                <li data-i18n="landing.proItem1">✓ Interaktiver 3D-Globus & animierter Story-Modus</li>
+                <li data-i18n="landing.proItem2">✓ Druckfertiger PDF-Reisepass & PDF-Flugbücher</li>
+                <li data-i18n="landing.proItem3">✓ Kamera-Bordkartenscanner & Flugnummer-Autopilot</li>
+                <li data-i18n="landing.proItem4">✓ Live Push-Alerts, unbegrenztes Radar & Foto-Uploads</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="pt-4">
+            <button onclick="toggleAuthSheet(true)" data-i18n="landing.bottomCta" class="px-8 py-4 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-display font-black text-base rounded-2xl shadow-xl transform hover:-translate-y-0.5 transition-all">
+              Jetzt kostenloses Flugbuch starten →
+            </button>
+          </div>
+        </section>
+
       </div>
 
-      <div class="relative z-20 w-full max-w-sm px-6 pb-12 space-y-4">
-        <button data-i18n="landing.loginBtn" onclick="toggleAuthSheet(true)" class="w-full py-4 bg-white text-primary font-display font-black text-lg rounded-2xl shadow-xl hover:bg-gray-50 transform hover:-translate-y-1 transition-all duration-200">
-          Login / Registrieren
-        </button>
-        
-        <button id="demo-btn" class="w-full py-4 bg-indigo-800/40 border border-indigo-300/50 text-white font-display font-bold text-lg rounded-2xl backdrop-blur-md hover:bg-indigo-800/60 transition-all duration-200">
-          <span class="mr-2">🚀</span> <span data-i18n="demo.btn">App testen (Demo)</span>
-        </button>
-
-        <!-- 📱 NEU: GOOGLE PLAY STORE BADGE (Wird nur im Webbrowser angezeigt) -->
-        <div id="web-playstore-badge" class="pt-2 flex flex-col items-center">
-          <a href="https://play.google.com/store/apps/details?id=com.manab.flightbook" 
-             target="_blank" 
-             rel="noopener noreferrer"
-             class="group flex items-center gap-3.5 px-5 py-2.5 rounded-2xl bg-black/45 hover:bg-black/65 border border-white/20 hover:border-white/40 backdrop-blur-md shadow-lg transition-all duration-200 hover:-translate-y-0.5 w-full justify-center">
-            <!-- Offizielles Google Play Icon (SVG) -->
-            <svg class="w-7 h-7 shrink-0 transition-transform group-hover:scale-105" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-              <path fill="#4db6ac" d="M73.9 27.6C65.1 36.7 60 50.8 60 68.6v374.8c0 17.8 5.1 31.9 13.9 41l6.8 6.6L290.9 281v-50L80.7 21l-6.8 6.6z"/>
-              <path fill="#dce775" d="M360.9 351.2L290.9 281v-50l70-70.2 15.8 9.1 83.3 47.3c23.8 13.5 23.8 35.6 0 49.1l-83.3 47.3-15.8 8.6z"/>
-              <path fill="#d32f2f" d="M376.7 342.6L290.9 256 73.9 484.4c9.7 10.3 25.7 11.6 43.8 1.3l259-143.1z"/>
-              <path fill="#fbc02d" d="M376.7 169.4L117.7 26.3c-18.1-10.3-34.1-9-43.8 1.3L290.9 256l85.8-86.6z"/>
-            </svg>
-            <div class="text-left leading-tight">
-              <span class="block text-[9px] font-bold uppercase tracking-widest text-indigo-200/80" data-i18n="landing.getItOn">JETZT BEI</span>
-              <span class="block text-base font-display font-black text-white tracking-tight">Google Play</span>
-            </div>
-          </a>
-        </div>
-
-        <div class="pt-4 flex justify-center gap-4 text-xs text-indigo-200/70">
-            <a href="privacy.html" target="_blank" data-i18n="landing.privacy" class="hover:text-white transition">Datenschutz</a>
-            <span>&bull;</span>
-            <a href="terms.html" target="_blank" data-i18n="landing.terms" class="hover:text-white transition">Impressum</a>
+      <!-- FOOTER (Datenschutz & Impressum – im Web & in der App sichtbar) -->
+      <div class="relative z-20 w-full pb-10 pt-2 flex flex-col items-center gap-2 text-xs text-indigo-200/70">
+        <div class="flex justify-center gap-4">
+          <a href="privacy.html" target="_blank" data-i18n="landing.privacy" class="hover:text-white transition">Datenschutz</a>
+          <span>&bull;</span>
+          <a href="terms.html" target="_blank" data-i18n="landing.terms" class="hover:text-white transition">Impressum</a>
         </div>
       </div>
 
@@ -313,29 +448,29 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between mb-8">
-                        <div class="flex flex-col text-slate-800 dark:text-white w-1/3">
-                            <p id="live-dep-iata" class="font-display text-5xl md:text-6xl font-extrabold tracking-tighter leading-none drop-shadow-md">FRA</p>
+                    <div class="flex items-center justify-between gap-2 mb-8">
+                        <div class="flex flex-col text-slate-800 dark:text-white shrink-0">
+                            <p id="live-dep-iata" class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tighter leading-none drop-shadow-md">FRA</p>
                             <div class="mt-2 space-y-1">
                                 <p class="text-[10px] text-slate-500 dark:text-white/60 uppercase font-bold tracking-wider"><span data-i18n="live.scheduled">Geplant</span>: <span id="live-dep-sched" class="text-slate-700 dark:text-white/90">10:30</span></p>
-                                <p class="text-[10px] text-primary dark:text-cyan-accent uppercase font-bold tracking-wider"><span data-i18n="live.estimated">Erwartet</span>: <span id="live-dep-est" class="font-black">10:30</span></p>
+                                <p class="text-[10px] text-primary dark:text-cyan-300 uppercase font-bold tracking-wider"><span data-i18n="live.estimated">Erwartet</span>: <span id="live-dep-est" class="font-black">10:30</span></p>
                             </div>
                         </div>
                         
-                        <div class="w-1/3 flex flex-col items-center px-2 relative z-10">
-                            <p id="live-flight-duration" class="text-xs font-bold text-primary dark:text-cyan-accent mb-2 tracking-widest bg-black/5 dark:bg-white/5 px-3 py-1 rounded-full backdrop-blur-sm border border-black/5 dark:border-white/10">8h 30m</p>
+                        <div class="flex-1 min-w-0 flex flex-col items-center px-1 sm:px-3 relative z-10">
+                            <p id="live-flight-duration" class="whitespace-nowrap text-[11px] sm:text-xs font-bold text-primary dark:text-cyan-300 mb-2 tracking-wide bg-black/5 dark:bg-white/10 px-2.5 py-0.5 rounded-full backdrop-blur-sm border border-black/5 dark:border-white/15">8h 30m</p>
                             <div class="w-full flex items-center">
                                 <div class="h-[2px] w-full bg-gradient-to-r from-transparent via-slate-300 to-slate-400 dark:via-white/30 dark:to-white/50 rounded-full"></div>
-                                <span class="material-symbols-outlined text-primary dark:text-cyan-accent px-2 text-2xl drop-shadow-sm dark:drop-shadow-[0_0_8px_rgba(0,229,255,0.5)] transform rotate-90" style="font-variation-settings: 'FILL' 1;">flight</span>
+                                <span class="material-symbols-outlined text-primary dark:text-cyan-300 px-1.5 sm:px-2 text-xl sm:text-2xl drop-shadow-sm dark:drop-shadow-[0_0_8px_rgba(34,211,238,0.5)] transform rotate-90 shrink-0" style="font-variation-settings: 'FILL' 1;">flight</span>
                                 <div class="h-[2px] w-full bg-gradient-to-r from-slate-400 via-slate-300 dark:from-white/50 dark:via-white/30 to-transparent rounded-full"></div>
                             </div>
                         </div>
 
-                        <div class="flex flex-col items-end text-slate-800 dark:text-white w-1/3">
-                            <p id="live-arr-iata" class="font-display text-5xl md:text-6xl font-extrabold tracking-tighter leading-none drop-shadow-md">JFK</p>
+                        <div class="flex flex-col items-end text-slate-800 dark:text-white shrink-0">
+                            <p id="live-arr-iata" class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tighter leading-none drop-shadow-md">JFK</p>
                             <div class="mt-2 space-y-1 text-right">
                                 <p class="text-[10px] text-slate-500 dark:text-white/60 uppercase font-bold tracking-wider"><span data-i18n="live.scheduled">Geplant</span>: <span id="live-arr-sched" class="text-slate-700 dark:text-white/90">13:00</span></p>
-                                <p class="text-[10px] text-primary dark:text-cyan-accent uppercase font-bold tracking-wider"><span data-i18n="live.estimated">Erwartet</span>: <span id="live-arr-est" class="font-black">13:00</span></p>
+                                <p class="text-[10px] text-primary dark:text-cyan-300 uppercase font-bold tracking-wider"><span data-i18n="live.estimated">Erwartet</span>: <span id="live-arr-est" class="font-black">13:00</span></p>
                             </div>
                         </div>
                     </div>
@@ -671,61 +806,14 @@
                       </div>
                   </div>
 
-                  <div class="bg-gradient-to-br from-primary/10 to-indigo-900/10 dark:from-indigo-900/20 dark:to-slate-800 p-6 rounded-3xl border border-primary/20 dark:border-indigo-500/20 shadow-sm text-left">
-                    <div class="flex items-center justify-between mb-4">
-                      <p class="text-xs font-bold uppercase tracking-widest text-primary dark:text-indigo-400" data-i18n="stats.yearlySummary">Jahreszusammenfassung</p>
-                      <select id="stat-year-select" class="text-sm font-bold p-2 bg-surface-container-lowest dark:bg-slate-900 border border-outline-variant/20 dark:border-slate-700 rounded-xl shadow-sm cursor-pointer outline-none focus:ring-2 focus:ring-primary/50 text-on-surface dark:text-white appearance-none pr-8 relative"></select>
-                    </div>
-                    <p id="stat-yearly-summary" class="text-lg md:text-xl font-medium text-on-surface/80 dark:text-slate-300 leading-relaxed">-</p>
-                  </div>
-                  
-                  <!-- 🛂 NEU: AVIOSPHERE PASSPORT (BESUCHTE LÄNDER & WELT-FORTSCHRITT) -->
-                  <div id="passport-panel" class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 rounded-3xl border border-indigo-500/30 shadow-lg text-left relative overflow-hidden">
-                    <div class="absolute -right-12 -top-12 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
-                    
-                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 relative z-10">
-                      <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-xl shadow-inner">
-                          🛂
+                    <div class="bg-gradient-to-br from-primary/10 to-indigo-900/10 dark:from-indigo-900/20 dark:to-slate-800 p-6 rounded-3xl border border-primary/20 dark:border-indigo-500/20 shadow-sm text-left">
+                        <div class="flex items-center justify-between mb-4">
+                        <p class="text-xs font-bold uppercase tracking-widest text-primary dark:text-indigo-400" data-i18n="stats.yearlySummary">Jahreszusammenfassung</p>
+                        <select id="stat-year-select" class="text-sm font-bold p-2 bg-surface-container-lowest dark:bg-slate-900 border border-outline-variant/20 dark:border-slate-700 rounded-xl shadow-sm cursor-pointer outline-none focus:ring-2 focus:ring-primary/50 text-on-surface dark:text-white appearance-none pr-8 relative"></select>
                         </div>
-                        <div>
-                          <h3 class="font-display font-black text-base md:text-lg text-white tracking-tight leading-none" data-i18n="passport.title">AvioSphere Passport</h3>
-                          <p class="text-[10px] font-bold uppercase tracking-widest text-indigo-300/80 mt-1" data-i18n="passport.subtitle">Besuchte Länder & Stempel</p>
-                        </div>
-                      </div>
-
-                      <!-- PDF Druck-Button für den gesamten Passport -->
-                      <button onclick="printPassportPDF()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-all shadow-sm">
-                        <span class="material-symbols-outlined text-[16px]">menu_book</span>
-                        <span data-i18n="passport.printBtn">Passport (PDF)</span>
-                      </button>
+                        <p id="stat-yearly-summary" class="text-lg md:text-xl font-medium text-on-surface/80 dark:text-slate-300 leading-relaxed">-</p>
                     </div>
-
-                    <!-- 3 Kennzahlen: Länder | % der Welt | Kontinente -->
-                    <div class="grid grid-cols-3 gap-3 mb-4 relative z-10 text-center">
-                      <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
-                        <p id="passport-country-count" class="text-xl md:text-2xl font-display font-black text-amber-400">0</p>
-                        <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-0.5" data-i18n="passport.countries">Länder</p>
-                      </div>
-                      <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
-                        <p id="passport-world-percent" class="text-xl md:text-2xl font-display font-black text-cyan-300">0%</p>
-                        <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-0.5" data-i18n="passport.worldShare">der Welt</p>
-                      </div>
-                      <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
-                        <p id="passport-continent-count" class="text-xl md:text-2xl font-display font-black text-emerald-400">0 / 7</p>
-                        <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-0.5" data-i18n="passport.continents">Kontinente</p>
-                      </div>
-                    </div>
-
-                    <!-- Fortschrittsbalken Weltentdeckung -->
-                    <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden mb-5 relative z-10">
-                      <div id="passport-world-bar" class="h-full bg-gradient-to-r from-amber-400 via-cyan-400 to-indigo-400 transition-all duration-700" style="width: 0%"></div>
-                    </div>
-
-                    <!-- Klickbare Länder-Flaggen-Stempel -->
-                    <div id="passport-countries-grid" class="flex flex-wrap gap-2 relative z-10"></div>
-                  </div>
-
+                                      
                 </div>
               </div>
 
@@ -851,35 +939,35 @@
                       <div id="records-container" class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mb-8"></div>
                   </div>
 
-                  <!-- 🛂 NEU: EIGENE AVIOSPHERE PASSPORT SEITE -->
+                  <!-- 🛂 EIGENE AVIOSPHERE PASSPORT SEITE (Light- & Dark-Mode fähig!) -->
                   <div id="passport-grid-container" class="hidden mb-8">
-                      <div id="passport-panel" class="bg-gradient-to-br from-slate-900 via-[#0f172a] to-indigo-950 text-white rounded-[2.25rem] border-2 border-amber-500/30 shadow-2xl text-left relative overflow-hidden">
+                      <div id="passport-panel" class="bg-gradient-to-br from-[#fdfbf7] via-[#f7f2e7] to-[#efe8d8] dark:from-slate-900 dark:via-[#0f172a] dark:to-indigo-950 text-slate-900 dark:text-white rounded-[2.25rem] border-2 border-amber-700/20 dark:border-amber-500/30 shadow-xl dark:shadow-2xl text-left relative overflow-hidden transition-colors duration-300">
                           
-                          <!-- Dekorative Hintergrund-Elemente (Reisepass-Guilloche-Optik) -->
-                          <div class="absolute -right-20 -top-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                          <div class="absolute -left-20 bottom-0 w-72 h-72 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
+                          <!-- Dekorative Hintergrund-Elemente -->
+                          <div class="absolute -right-20 -top-20 w-72 h-72 bg-amber-500/15 dark:bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                          <div class="absolute -left-20 bottom-0 w-72 h-72 bg-indigo-500/10 dark:bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
 
                           <!-- TEIL 1: OFFIZIELLER AUSWEIS-HEADER -->
-                          <div class="p-6 sm:p-8 border-b border-amber-500/20 relative z-10">
+                          <div class="p-6 sm:p-8 border-b border-amber-800/15 dark:border-amber-500/20 relative z-10">
                               
                               <!-- Top-Zeile: Behörden-Titel & Aktions-Buttons -->
                               <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
                                   <div class="flex items-center gap-2.5">
-                                      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-600/20 border border-amber-400/40 flex items-center justify-center text-xl shadow-inner">
+                                      <div class="w-10 h-10 rounded-2xl bg-amber-500/15 dark:bg-gradient-to-br dark:from-amber-400/20 dark:to-amber-600/20 border border-amber-600/30 dark:border-amber-400/40 flex items-center justify-center text-xl shadow-inner">
                                           🛂
                                       </div>
                                       <div>
-                                          <p class="text-[9px] font-black uppercase tracking-[0.25em] text-amber-400/90" data-i18n="passport.docType">OFFIZIELLER LUFTFAHRT-REISEPASS</p>
-                                          <h3 class="font-display font-black text-lg sm:text-xl text-white tracking-tight leading-none mt-0.5" data-i18n="passport.title">AvioSphere Passport</h3>
+                                          <p class="text-[9px] font-black uppercase tracking-[0.25em] text-amber-700 dark:text-amber-400/90" data-i18n="passport.docType">OFFIZIELLER LUFTFAHRT-REISEPASS</p>
+                                          <h3 class="font-display font-black text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight leading-none mt-0.5" data-i18n="passport.title">AvioSphere Passport</h3>
                                       </div>
                                   </div>
 
                                   <div class="flex items-center gap-2">
-                                      <button onclick="sharePassportScreenshot()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-all shadow-sm" title="Screenshot teilen">
+                                      <button onclick="sharePassportScreenshot()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-bold border border-slate-300/70 dark:border-white/15 transition-all shadow-sm" title="Screenshot teilen">
                                           <span class="material-symbols-outlined text-[16px]">ios_share</span>
                                           <span class="hidden sm:inline" data-i18n="passport.shareBtn">Teilen</span>
                                       </button>
-                                      <button onclick="printPassportPDF()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-400/30 transition-all shadow-sm">
+                                      <button onclick="printPassportPDF()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-bold border border-amber-600/30 dark:border-amber-400/30 transition-all shadow-sm">
                                           <span class="material-symbols-outlined text-[16px]">menu_book</span>
                                           <span data-i18n="passport.printBtn">Passport (PDF)</span>
                                       </button>
@@ -887,51 +975,51 @@
                               </div>
 
                               <!-- Piloten-Ausweis-Zeile -->
-                              <div class="bg-white/5 border border-white/10 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+                              <div class="bg-white/75 dark:bg-white/5 border border-amber-900/10 dark:border-white/10 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none">
                                   <div class="flex items-center gap-3.5">
-                                      <div id="passport-pilot-avatar" class="w-12 h-12 rounded-xl bg-indigo-950 border border-amber-400/30 flex items-center justify-center text-2xl shadow-inner">
+                                      <div id="passport-pilot-avatar" class="w-12 h-12 rounded-xl bg-amber-100/80 dark:bg-indigo-950 border border-amber-600/25 dark:border-amber-400/30 flex items-center justify-center text-2xl shadow-inner">
                                           🧑‍✈️
                                       </div>
                                       <div>
-                                          <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-300/60" data-i18n="passport.pilotLabel">Passinhaber / Pilot</p>
-                                          <p id="passport-pilot-name" class="font-display font-black text-base text-white tracking-wide">AvioSphere Pilot</p>
+                                          <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-300/60" data-i18n="passport.pilotLabel">Passinhaber / Pilot</p>
+                                          <p id="passport-pilot-name" class="font-display font-black text-base text-slate-900 dark:text-white tracking-wide">AvioSphere Pilot</p>
                                       </div>
                                   </div>
                                   <div class="flex items-center gap-6">
                                       <div>
-                                          <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-300/60" data-i18n="passport.rankLabel">Rang</p>
-                                          <p id="passport-pilot-rank" class="text-xs font-black text-amber-400 uppercase tracking-wider mt-0.5">-</p>
+                                          <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-300/60" data-i18n="passport.rankLabel">Rang</p>
+                                          <p id="passport-pilot-rank" class="text-xs font-black text-amber-700 dark:text-amber-400 uppercase tracking-wider mt-0.5">-</p>
                                       </div>
                                       <div class="text-right">
-                                          <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-300/60" data-i18n="passport.activeSince">Aktiv seit</p>
-                                          <p id="passport-since-year" class="text-xs font-black text-white font-mono mt-0.5">----</p>
+                                          <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-300/60" data-i18n="passport.activeSince">Aktiv seit</p>
+                                          <p id="passport-since-year" class="text-xs font-black text-slate-900 dark:text-white font-mono mt-0.5">----</p>
                                       </div>
                                   </div>
                               </div>
 
                               <!-- 3 Große Kennzahlen -->
                               <div class="grid grid-cols-3 gap-3 mb-4 text-center">
-                                  <div class="bg-white/5 border border-amber-500/20 rounded-2xl p-3.5">
-                                      <p id="passport-country-count" class="text-2xl sm:text-3xl font-display font-black text-amber-400">0</p>
-                                      <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-1" data-i18n="passport.countries">Länder</p>
+                                  <div class="bg-white/75 dark:bg-white/5 border border-amber-600/25 dark:border-amber-500/20 rounded-2xl p-3.5 shadow-sm dark:shadow-none">
+                                      <p id="passport-country-count" class="text-2xl sm:text-3xl font-display font-black text-amber-600 dark:text-amber-400">0</p>
+                                      <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-200/70 mt-1" data-i18n="passport.countries">Länder</p>
                                   </div>
-                                  <div class="bg-white/5 border border-cyan-500/20 rounded-2xl p-3.5">
-                                      <p id="passport-world-percent" class="text-2xl sm:text-3xl font-display font-black text-cyan-300">0%</p>
-                                      <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-1" data-i18n="passport.worldShare">der Welt</p>
+                                  <div class="bg-white/75 dark:bg-white/5 border border-cyan-600/25 dark:border-cyan-500/20 rounded-2xl p-3.5 shadow-sm dark:shadow-none">
+                                      <p id="passport-world-percent" class="text-2xl sm:text-3xl font-display font-black text-cyan-700 dark:text-cyan-300">0%</p>
+                                      <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-200/70 mt-1" data-i18n="passport.worldShare">der Welt</p>
                                   </div>
-                                  <div class="bg-white/5 border border-emerald-500/20 rounded-2xl p-3.5">
-                                      <p id="passport-continent-count" class="text-2xl sm:text-3xl font-display font-black text-emerald-400">0 / 7</p>
-                                      <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-200/70 mt-1" data-i18n="passport.continents">Kontinente</p>
+                                  <div class="bg-white/75 dark:bg-white/5 border border-emerald-600/25 dark:border-emerald-500/20 rounded-2xl p-3.5 shadow-sm dark:shadow-none">
+                                      <p id="passport-continent-count" class="text-2xl sm:text-3xl font-display font-black text-emerald-700 dark:text-emerald-400">0 / 7</p>
+                                      <p class="text-[9px] font-bold uppercase tracking-widest text-slate-500 dark:text-indigo-200/70 mt-1" data-i18n="passport.continents">Kontinente</p>
                                   </div>
                               </div>
 
                               <!-- Welt-Fortschrittsbalken -->
-                              <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden mb-5">
-                                  <div id="passport-world-bar" class="h-full bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400 transition-all duration-700" style="width: 0%"></div>
+                              <div class="w-full h-2.5 bg-slate-900/10 dark:bg-white/10 rounded-full overflow-hidden mb-5">
+                                  <div id="passport-world-bar" class="h-full bg-gradient-to-r from-amber-500 via-cyan-500 to-emerald-500 dark:from-amber-400 dark:via-cyan-400 dark:to-emerald-400 transition-all duration-700" style="width: 0%"></div>
                               </div>
 
-                              <!-- Maschinenlesbare Zone (MRZ) wie im echten Reisepass -->
-                              <div id="passport-mrz" class="font-mono text-[9px] sm:text-[10px] leading-relaxed tracking-[0.18em] text-amber-200/40 bg-black/30 px-3.5 py-2.5 rounded-xl border border-white/5 overflow-hidden whitespace-nowrap select-all">
+                              <!-- Maschinenlesbare Zone (MRZ) -->
+                              <div id="passport-mrz" class="font-mono text-[9px] sm:text-[10px] leading-relaxed tracking-[0.18em] text-slate-600 dark:text-amber-200/40 bg-amber-900/5 dark:bg-black/30 px-3.5 py-2.5 rounded-xl border border-amber-900/10 dark:border-white/5 overflow-hidden whitespace-nowrap select-all">
                                   P&lt;AVIOSPHERE&lt;&lt;PILOT&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>
                                   PASSPORT&lt;000&lt;&lt;WORLD&lt;000PCT&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;
                               </div>
@@ -942,8 +1030,8 @@
                               
                               <!-- Kontinente-Übersicht -->
                               <div>
-                                  <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-300/70 mb-3 flex items-center gap-1.5">
-                                      <span class="material-symbols-outlined text-[14px] text-emerald-400">public</span>
+                                  <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 dark:text-indigo-300/70 mb-3 flex items-center gap-1.5">
+                                      <span class="material-symbols-outlined text-[14px] text-emerald-600 dark:text-emerald-400">public</span>
                                       <span data-i18n="passport.continentsTitle">Bereiste Kontinente</span>
                                   </h4>
                                   <div id="passport-continents-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
@@ -951,8 +1039,8 @@
 
                               <!-- Länder-Stempel & Visas -->
                               <div>
-                                  <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-300/70 mb-3 flex items-center gap-1.5">
-                                      <span class="material-symbols-outlined text-[14px] text-amber-400">approval</span>
+                                  <h4 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 dark:text-indigo-300/70 mb-3 flex items-center gap-1.5">
+                                      <span class="material-symbols-outlined text-[14px] text-amber-600 dark:text-amber-400">approval</span>
                                       <span data-i18n="passport.stampsTitle">Gesammelte Länder-Stempel</span>
                                   </h4>
                                   <div id="passport-countries-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
@@ -1460,8 +1548,8 @@
               </svg>
             </div>
             <div class="ml-3">
-              <p class="text-base font-medium text-gray-900 dark:text-white" data-i18n="premium.feature1">Unbegrenzte Flüge</p>
-              <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="premium.desc1">Kein 15-Flüge-Limit mehr.</p>
+              <p class="text-base font-medium text-gray-900 dark:text-white" data-i18n="premium.feature1">Live Push-Alerts & Radar</p>
+              <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="premium.desc1">Gate-Wechsel, Verspätungen, Autopilot & alle Airports.</p>
             </div>
           </li>
 

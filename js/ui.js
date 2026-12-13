@@ -963,18 +963,16 @@ async function renderLogbookView(groupBy) {
     // ... (Logik für isAirportView etc.)
     const iconBtnClass = "ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-primary dark:text-indigo-400 hover:bg-primary/10 transition-colors duration-150 shadow-inner flex items-center justify-center";
 
+    const safeKey = key.replace(/'/g, "\\'");
+
     if (isAirportView && key !== unknownKey) {
       titleKey = getTranslation("logbook.detailsTitleAirport").replace("{key}", key);
-      if (currentUserSubscription === "pro") {
-        titleHtml = `
-            <span class="flex-1">${key}</span>
-            <button onclick="event.stopPropagation(); viewLogbookDetails('airport', '${key}')" class="${iconBtnClass}" title="${titleKey}">
-                <span class="material-symbols-outlined text-[18px]">info</span>
-            </button>
-        `;
-      } else {
-        titleHtml = `<span class="flex-1">${key}</span> <button onclick="event.stopPropagation(); openPremiumModal('default')" class="ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-on-surface/40 dark:text-slate-500 shadow-inner border border-outline-variant/10 dark:border-slate-700"><span class="text-xs">🔒</span></button>`;
-      }
+      titleHtml = `
+          <span class="flex-1">${key}</span>
+          <button onclick="event.stopPropagation(); viewLogbookDetails('airport', '${safeKey}')" class="${iconBtnClass}" title="${titleKey}">
+              <span class="material-symbols-outlined text-[18px]">info</span>
+          </button>
+      `;
     } else if (isAirlineView && key !== unknownKey) {
       const firstFlightWithName = group.flights.find((f) => f.airline && f.airline.trim() !== "");
       let displayLabel = key;
@@ -982,58 +980,39 @@ async function renderLogbookView(groupBy) {
           displayLabel = `${firstFlightWithName.airline} <span class="text-sm text-on-surface/50 font-medium ml-2">(${key})</span>`;
       }
       titleKey = getTranslation("logbook.detailsTitleAirline").replace("{key}", key);
-      
-      if (currentUserSubscription === "pro") {
-        titleHtml = `
-            <span class="flex-1">${displayLabel}</span>
-            <button onclick="event.stopPropagation(); viewLogbookDetails('airline', '${key}')" class="${iconBtnClass}" title="${titleKey}">
-                <span class="material-symbols-outlined text-[18px]">info</span>
-            </button>
-        `;
-      } else {
-        titleHtml = `<span class="flex-1">${key}</span> <button onclick="event.stopPropagation(); openPremiumModal('default')" class="ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-on-surface/40 dark:text-slate-500 shadow-inner border border-outline-variant/10 dark:border-slate-700"><span class="text-xs">🔒</span></button>`;
-      }
+      titleHtml = `
+          <span class="flex-1">${displayLabel}</span>
+          <button onclick="event.stopPropagation(); viewLogbookDetails('airline', '${safeKey}')" class="${iconBtnClass}" title="${titleKey}">
+              <span class="material-symbols-outlined text-[18px]">info</span>
+          </button>
+      `;
     } else if (isAircraftTypeView && key !== unknownKey) {
       titleKey = getTranslation("logbook.detailsTitleAircraft").replace("{key}", key);
-      
-      if (currentUserSubscription === "pro") {
-        titleHtml = `
-            <span class="flex-1">${key}</span>
-            <button onclick="event.stopPropagation(); viewLogbookDetails('aircraft', '${key}')" class="${iconBtnClass}" title="${titleKey}">
-                <span class="material-symbols-outlined text-[18px]">info</span>
-            </button>
-        `;
-      } else {
-        titleHtml = `<span class="flex-1">${key}</span> <button onclick="event.stopPropagation(); openPremiumModal('default')" class="ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-on-surface/40 dark:text-slate-500 shadow-inner border border-outline-variant/10 dark:border-slate-700"><span class="text-xs">🔒</span></button>`;
-      }
+      titleHtml = `
+          <span class="flex-1">${key}</span>
+          <button onclick="event.stopPropagation(); viewLogbookDetails('aircraft', '${safeKey}')" class="${iconBtnClass}" title="${titleKey}">
+              <span class="material-symbols-outlined text-[18px]">info</span>
+          </button>
+      `;
     } else if (isRegistrationView && key !== unknownKey) {
-      if (currentUserSubscription === "pro") {
-        titleHtml = `
-            <span class="flex-1">${key}</span>
-            <button onclick="event.stopPropagation(); viewLogbookDetails('registration', '${key}')" class="${iconBtnClass}" title="Flugzeug Details">
-                <span class="material-symbols-outlined text-[18px]">info</span>
-            </button>
-        `;
-      } else {
-        titleHtml = `<span class="flex-1">${key}</span> <button onclick="event.stopPropagation(); openPremiumModal('default')" class="ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-on-surface/40 dark:text-slate-500 shadow-inner border border-outline-variant/10 dark:border-slate-700"><span class="text-xs">🔒</span></button>`;
-      }
+      titleHtml = `
+          <span class="flex-1">${key}</span>
+          <button onclick="event.stopPropagation(); viewLogbookDetails('registration', '${safeKey}')" class="${iconBtnClass}" title="Flugzeug Details">
+              <span class="material-symbols-outlined text-[18px]">info</span>
+          </button>
+      `;
     } else if (isCountryView && key !== unknownKey) {
-        const flagHtml = typeof window.getCountryFlagHtml === "function"
-            ? window.getCountryFlagHtml(key, "w-6 h-4 rounded-[3px] object-cover shadow-sm inline-block mr-2 align-middle")
-            : "🌍";
-        const countryName = typeof window.getCountryName === "function" ? window.getCountryName(key) : key;
-        const displayCountry = `<span class="inline-flex items-center">${flagHtml}<span>${countryName}</span><span class="text-sm text-on-surface/50 font-medium ml-2">(${key})</span></span>`;
-
-        if (currentUserSubscription === "pro") {
-            titleHtml = `
-                <span class="flex-1">${displayCountry}</span>
-                <button onclick="event.stopPropagation(); viewLogbookDetails('country', '${key}')" class="${iconBtnClass}" title="${countryName}">
-                    <span class="material-symbols-outlined text-[18px]">info</span>
-                </button>
-            `;
-        } else {
-            titleHtml = `<span class="flex-1">${displayCountry}</span> <button onclick="event.stopPropagation(); openPremiumModal('default')" class="ml-4 p-2 rounded-xl bg-surface-container-low dark:bg-slate-900 text-on-surface/40 dark:text-slate-500 shadow-inner border border-outline-variant/10 dark:border-slate-700"><span class="text-xs">🔒</span></button>`;
-        }
+      const flagHtml = typeof window.getCountryFlagHtml === "function"
+          ? window.getCountryFlagHtml(key, "w-6 h-4 rounded-[3px] object-cover shadow-sm inline-block mr-2 align-middle")
+          : "🌍";
+      const countryName = typeof window.getCountryName === "function" ? window.getCountryName(key) : key;
+      const displayCountry = `<span class="inline-flex items-center">${flagHtml}<span>${countryName}</span><span class="text-sm text-on-surface/50 font-medium ml-2">(${key})</span></span>`;
+      titleHtml = `
+          <span class="flex-1">${displayCountry}</span>
+          <button onclick="event.stopPropagation(); viewLogbookDetails('country', '${safeKey}')" class="${iconBtnClass}" title="${countryName}">
+              <span class="material-symbols-outlined text-[18px]">info</span>
+          </button>
+      `;
     }
 
     // Pfeil-Icon hinzufügen für den Accordion-Effekt
@@ -1243,7 +1222,7 @@ var updateStatisticsDisplay = function (flights) {
   document.getElementById("stat-avg-co2").textContent =
     `${stats.averageCO2.toLocaleString("de-DE")} kg`;
 
-  // 🚀 1. Top Airport klickbar machen -> Öffnet Logbuch-Karte des Flughafens
+  // 🚀 1. Top Airport klickbar machen -> Öffnet Logbuch-Karte des Flughafens (Free & Pro)
   const airportMatch =
     stats.frequentAirport && stats.frequentAirport !== "-"
       ? stats.frequentAirport.match(/\(([A-Z0-9]{3,4})\)/) ||
@@ -1251,30 +1230,18 @@ var updateStatisticsDisplay = function (flights) {
       : null;
   if (airportMatch && airportMatch[1]) {
     const iataCode = airportMatch[1];
-    makeCardInteractive("stat-frequent", () => {
-      if (currentUserSubscription === "pro") {
-        viewLogbookDetails("airport", iataCode);
-      } else {
-        openPremiumModal("default");
-      }
-    });
+    makeCardInteractive("stat-frequent", () => viewLogbookDetails("airport", iataCode));
   } else {
     makeCardInteractive("stat-frequent", null);
   }
 
-  // 🚀 2. Top Aircraft klickbar machen -> Öffnet Logbuch-Karte des Flugzeugtyps
+  // 🚀 2. Top Aircraft klickbar machen -> Öffnet Logbuch-Karte des Flugzeugtyps (Free & Pro)
   const rawAircraft =
     stats.frequentAircraft && stats.frequentAircraft !== "-"
       ? stats.frequentAircraft.replace(/\s*\(\d+x\)$/, "").trim()
       : null;
   if (rawAircraft) {
-    makeCardInteractive("stat-frequent-aircraft", () => {
-      if (currentUserSubscription === "pro") {
-        viewLogbookDetails("aircraft", rawAircraft);
-      } else {
-        openPremiumModal("default");
-      }
-    });
+    makeCardInteractive("stat-frequent-aircraft", () => viewLogbookDetails("aircraft", rawAircraft));
   } else {
     makeCardInteractive("stat-frequent-aircraft", null);
   }
@@ -1418,6 +1385,156 @@ window.filterPassportByContinent = function (continentKey, scrollToStamps = fals
 };
 
 /**
+ * 🛂 Erzeugt einen authentischen, individuellen Reisepass-Tintenstempel als Inline-SVG
+ * @param {Object} country - Länderobjekt ({ code, name, airports, flights })
+ * @param {'dark'|'light'|'print'} mode - 'dark' für Dark-UI, 'light'/'print' für helles Pass-Papier
+ * @param {Object} options - Optional: { dateOverride, airportOverride, footerOverride, seedOffset }
+ */
+window.generatePassportStampSvg = function (country, mode = "dark", options = {}) {
+  const esc = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const code = (country.code || "XX").toUpperCase();
+  const hash = (code.charCodeAt(0) || 65) * 31 + (code.charCodeAt(1) || 66) * 17;
+
+  const continent =
+    typeof countryToContinent !== "undefined" && countryToContinent[code]
+      ? countryToContinent[code]
+      : "Europa";
+
+  // Feste, leichte Stempel-Drehung zwischen -3.6° und +3.6° (je Flug leicht variierbar)
+  const seedShift = (options.seedOffset || 0) * 3;
+  const angle = (((hash + seedShift) % 9) - 4) * 0.9;
+
+  // 'light' nutzt dieselben satten Tintenfarben wie 'print'
+  const paletteKey = mode === "dark" ? "dark" : "print";
+  const palettes = {
+    dark: {
+      Europa: ["#60a5fa", "#818cf8", "#38bdf8"],
+      Asien: ["#fb7185", "#f472b6", "#f87171"],
+      Nordamerika: ["#34d399", "#2dd4bf", "#a78bfa"],
+      Südamerika: ["#fbbf24", "#34d399", "#fb923c"],
+      Afrika: ["#f59e0b", "#fb923c", "#eab308"],
+      Ozeanien: ["#22d3ee", "#38bdf8", "#34d399"],
+      Antarktis: ["#93c5fd", "#bae6fd", "#67e8f9"],
+    },
+    print: {
+      Europa: ["#1d4ed8", "#3730a3", "#0369a1"],
+      Asien: ["#be123c", "#b91c1c", "#9d174d"],
+      Nordamerika: ["#047857", "#0f766e", "#5b21b6"],
+      Südamerika: ["#b45309", "#047857", "#c2410c"],
+      Afrika: ["#b45309", "#9a3412", "#854d0e"],
+      Ozeanien: ["#0e7490", "#0369a1", "#047857"],
+      Antarktis: ["#1e40af", "#0369a1", "#0e7490"],
+    },
+  };
+
+  const colorList = (palettes[paletteKey] && palettes[paletteKey][continent]) || palettes[paletteKey].Europa;
+  const ink = colorList[hash % colorList.length];
+
+  let shape = "rect";
+  if (continent === "Asien" || continent === "Ozeanien") shape = "circle";
+  else if (continent === "Nordamerika" || continent === "Südamerika") shape = "octagon";
+  else if (continent === "Afrika" || continent === "Antarktis") shape = "oval";
+
+  // Zeitzonensichere Datumsformatierung (YYYY-MM-DD -> "20 NOV 2004")
+  const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const formatStampDate = (rawStr) => {
+    if (!rawStr) return "----";
+    const m = String(rawStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const mIdx = parseInt(m[2], 10) - 1;
+      return `${m[3]} ${months[mIdx] || m[2]} ${m[1]}`;
+    }
+    const d = new Date(rawStr);
+    if (!isNaN(d.getTime())) {
+      return `${String(d.getDate()).padStart(2, "0")} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+    return "----";
+  };
+
+  let stampDate = "----";
+  let mainAirport = options.airportOverride || Array.from(country.airports || [])[0] || code;
+
+  if (options.dateOverride) {
+    stampDate = formatStampDate(options.dateOverride);
+  } else if (Array.isArray(country.flights) && country.flights.length > 0) {
+    const dated = country.flights
+      .filter((f) => f.date)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (dated.length > 0) {
+      stampDate = formatStampDate(dated[0].date);
+    }
+    if (!options.airportOverride) {
+      const apCount = {};
+      country.flights.forEach((f) => {
+        [f.departure, f.arrival].forEach((ap) => {
+          if (ap && country.airports && country.airports.has(ap)) {
+            apCount[ap] = (apCount[ap] || 0) + 1;
+          }
+        });
+      });
+      const sortedAps = Object.keys(apCount).sort((a, b) => apCount[b] - apCount[a]);
+      if (sortedAps.length > 0) mainAirport = sortedAps[0];
+    }
+  }
+
+  const rawName = (country.name || code).toUpperCase();
+  const shortName = rawName.length > 18 ? rawName.substring(0, 17) + "…" : rawName;
+  const nameFontSize = shortName.length > 14 ? 8.2 : shortName.length > 10 ? 9.4 : 10.6;
+  const countBadge = `${country.flights ? country.flights.length : 1}×`;
+  const footerText = options.footerOverride ? options.footerOverride : `${countBadge} LOGGED`;
+  const inkFillTint = mode === "dark" ? "0.07" : "0.05";
+
+  let frameSvg = "";
+  if (shape === "rect") {
+    frameSvg = `
+      <rect x="8" y="10" width="164" height="96" rx="12" fill="${ink}" fill-opacity="${inkFillTint}" stroke="${ink}" stroke-width="2.6"/>
+      <rect x="14" y="16" width="152" height="84" rx="8" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="4 2.5" opacity="0.8"/>
+      <line x1="22" y1="43" x2="158" y2="43" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+      <line x1="22" y1="76" x2="158" y2="76" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+    `;
+  } else if (shape === "circle") {
+    frameSvg = `
+      <circle cx="90" cy="58" r="52" fill="${ink}" fill-opacity="${inkFillTint}" stroke="${ink}" stroke-width="2.6"/>
+      <circle cx="90" cy="58" r="46" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="3 2.5" opacity="0.8"/>
+      <line x1="42" y1="44" x2="138" y2="44" stroke="${ink}" stroke-width="0.9" opacity="0.55"/>
+      <line x1="42" y1="76" x2="138" y2="76" stroke="${ink}" stroke-width="0.9" opacity="0.55"/>
+    `;
+  } else if (shape === "octagon") {
+    frameSvg = `
+      <polygon points="24,10 156,10 172,26 172,90 156,106 24,106 8,90 8,26" fill="${ink}" fill-opacity="${inkFillTint}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="27,16 153,16 166,29 166,87 153,100 27,100 14,87 14,29" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="4 2.5" opacity="0.8"/>
+      <line x1="22" y1="44" x2="158" y2="44" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+      <line x1="22" y1="76" x2="158" y2="76" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+    `;
+  } else {
+    frameSvg = `
+      <ellipse cx="90" cy="58" rx="82" ry="49" fill="${ink}" fill-opacity="${inkFillTint}" stroke="${ink}" stroke-width="2.6"/>
+      <ellipse cx="90" cy="58" rx="75" ry="42" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="3.5 2.5" opacity="0.8"/>
+      <line x1="24" y1="44" x2="156" y2="44" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+      <line x1="24" y1="76" x2="156" y2="76" stroke="${ink}" stroke-width="0.9" opacity="0.5"/>
+    `;
+  }
+
+  return `
+    <svg viewBox="0 0 180 116" width="100%" style="display:block; overflow:visible; transform:rotate(${angle.toFixed(1)}deg);" xmlns="http://www.w3.org/2000/svg">
+      <g opacity="${mode === "dark" ? "0.94" : "0.9"}">
+        ${frameSvg}
+        <text x="90" y="34" text-anchor="middle" fill="${ink}" font-family="'Courier New', monospace" font-size="9.5" font-weight="900" letter-spacing="1.6">✈ ${esc(code)} • ${esc(mainAirport)}</text>
+        <text x="90" y="60.5" text-anchor="middle" fill="${ink}" font-family="Inter, Arial, sans-serif" font-size="${nameFontSize}" font-weight="900" letter-spacing="0.8">${esc(shortName)}</text>
+        <text x="90" y="71.5" text-anchor="middle" fill="${ink}" font-family="'Courier New', monospace" font-size="7.8" font-weight="700" letter-spacing="1" opacity="0.88">${esc(stampDate)}</text>
+        <text x="90" y="90" text-anchor="middle" fill="${ink}" font-family="'Courier New', monospace" font-size="7.8" font-weight="900" letter-spacing="1">★ ${esc(footerText)} ★</text>
+      </g>
+    </svg>
+  `;
+};
+
+/**
  * 🛂 Zeichnet die komplette AvioSphere Passport Seite (Ausweis, MRZ, klickbare Kontinente & Stempel-Karten)
  */
 window.renderPassportView = function (flightsInput) {
@@ -1445,16 +1562,17 @@ window.renderPassportView = function (flightsInput) {
     const rankEl = q("#passport-pilot-rank");
     const mrzEl = q("#passport-mrz");
 
+    const isDarkTheme = document.documentElement.classList.contains("dark");
+
     if (countEl) {
       countEl.textContent = passport.count;
-      // 🚀 Kachel "Countries" klickbar machen -> Zeigt alle Länder & scrollt zu den Stempeln
       const countCard = countEl.parentElement;
       if (countCard) {
         countCard.onclick = () => window.filterPassportByContinent(null, true);
-        countCard.className = `rounded-2xl p-3.5 cursor-pointer transition-all hover:-translate-y-0.5 ${
+        countCard.className = `rounded-2xl p-3.5 cursor-pointer transition-all hover:-translate-y-0.5 shadow-sm dark:shadow-none ${
           window.currentPassportContinentFilter === null
-            ? "bg-amber-500/15 border-2 border-amber-400/60 shadow-md shadow-amber-500/10"
-            : "bg-white/5 hover:bg-white/10 border border-amber-500/20"
+            ? "bg-amber-500/15 border-2 border-amber-500/70 dark:border-amber-400/60 shadow-md shadow-amber-500/10"
+            : "bg-white/75 hover:bg-white dark:bg-white/5 dark:hover:bg-white/10 border border-amber-600/20 dark:border-amber-500/20"
         }`;
       }
     }
@@ -1509,12 +1627,12 @@ window.renderPassportView = function (flightsInput) {
 
           if (!visited) {
             return `
-              <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border bg-white/5 border-white/5 text-white/35 opacity-50 cursor-not-allowed">
+              <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border bg-slate-900/5 dark:bg-white/5 border-slate-900/10 dark:border-white/5 text-slate-400 dark:text-white/35 opacity-60 cursor-not-allowed">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-sm">🔒</span>
                   <span class="text-xs font-bold truncate">${label}</span>
                 </div>
-                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-black/30 text-white/40">0</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-900/10 dark:bg-black/30 text-slate-500 dark:text-white/40">0</span>
               </div>
             `;
           }
@@ -1523,15 +1641,15 @@ window.renderPassportView = function (flightsInput) {
             <button type="button" onclick="window.filterPassportByContinent('${c.key}', true)"
                     class="flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all cursor-pointer hover:-translate-y-0.5 text-left ${
                       isSelected
-                        ? "bg-amber-500/20 border-2 border-amber-400 text-white shadow-md shadow-amber-500/15"
-                        : "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-400/30 text-white"
+                        ? "bg-amber-500/20 border-2 border-amber-500 dark:border-amber-400 text-amber-950 dark:text-white shadow-md shadow-amber-500/15"
+                        : "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-600/30 dark:border-emerald-400/30 text-emerald-950 dark:text-white"
                     }">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-sm">${isSelected ? "🎯" : "✅"}</span>
-                <span class="text-xs font-bold truncate ${isSelected ? "text-amber-300" : ""}">${label}</span>
+                <span class="text-xs font-bold truncate ${isSelected ? "text-amber-900 dark:text-amber-300" : ""}">${label}</span>
               </div>
-              <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-black/30 ${
-                isSelected ? "text-amber-300" : "text-emerald-300"
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-white/70 dark:bg-black/30 ${
+                isSelected ? "text-amber-800 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"
               }">${cCount}</span>
             </button>
           `;
@@ -1562,44 +1680,60 @@ window.renderPassportView = function (flightsInput) {
           stampsHeaderEl.innerHTML = `
             <div class="flex items-center justify-between w-full">
               <span class="flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[14px] text-amber-400">approval</span>
-                <span>${baseTitle} • <strong class="text-amber-300">${activeFilterLabel} (${countriesToShow.length})</strong></span>
+                <span class="material-symbols-outlined text-[14px] text-amber-600 dark:text-amber-400">approval</span>
+                <span>${baseTitle} • <strong class="text-amber-700 dark:text-amber-300">${activeFilterLabel} (${countriesToShow.length})</strong></span>
               </span>
-              <button type="button" onclick="window.filterPassportByContinent(null, false)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-extrabold text-amber-300 border border-amber-400/30 transition-all">
+              <button type="button" onclick="window.filterPassportByContinent(null, false)" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 dark:bg-white/10 dark:hover:bg-white/20 text-[10px] font-extrabold text-amber-800 dark:text-amber-300 border border-amber-600/30 dark:border-amber-400/30 transition-all">
                 ${showAllTxt.replace("{count}", passport.count)} ✕
               </button>
             </div>
           `;
         } else {
           stampsHeaderEl.innerHTML = `
-            <span class="material-symbols-outlined text-[14px] text-amber-400">approval</span>
+            <span class="material-symbols-outlined text-[14px] text-amber-600 dark:text-amber-400">approval</span>
             <span>${baseTitle} (${passport.count})</span>
           `;
         }
       }
 
       if (countriesToShow.length === 0) {
-        gridEl.innerHTML = `<span class="col-span-full text-xs text-indigo-200/60 italic">${getTranslation("stats.noData") || "-"}</span>`;
+        gridEl.innerHTML = `<span class="col-span-full text-xs text-slate-500 dark:text-indigo-200/60 italic">${getTranslation("stats.noData") || "-"}</span>`;
       } else {
         const flightsLabelTpl = getTranslation("passport.flightsCount") || "{count} Flüge";
+        const firstEntryLabel = getTranslation("passport.firstEntry") || "Ersteinreise";
+        const stampMode = isDarkTheme ? "dark" : "light";
+
         gridEl.innerHTML = countriesToShow
           .map((c) => {
-            const airportsList = Array.from(c.airports).slice(0, 4).join(", ");
             const flightsLabel = flightsLabelTpl.replace("{count}", c.flights.length);
+            const stampSvg = window.generatePassportStampSvg(c, stampMode);
+
+            // Datum der Ersteinreise für den kleinen Hinweis unter dem Stempel
+            let firstDateStr = "";
+            if (Array.isArray(c.flights) && c.flights.length > 0) {
+              const sorted = c.flights.filter((f) => f.date).sort((a, b) => new Date(a.date) - new Date(b.date));
+              if (sorted.length > 0) {
+                firstDateStr = new Date(sorted[0].date).toLocaleDateString();
+              }
+            }
+
             return `
               <button onclick="viewLogbookDetails('country', '${c.code}')" 
-                      class="flex flex-col justify-between p-3.5 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-amber-400/50 transition-all text-left group shadow-sm hover:-translate-y-0.5 relative overflow-hidden">
-                <div class="flex items-center justify-between w-full mb-2">
+                      class="flex flex-col items-center justify-between p-3 rounded-2xl bg-[#fffdf8] hover:bg-white dark:bg-[#111936]/75 dark:hover:bg-white/10 border border-amber-900/15 hover:border-amber-600/50 dark:border-amber-400/15 dark:hover:border-amber-400/50 transition-all text-center group shadow-sm hover:-translate-y-0.5 relative overflow-hidden">
+                <div class="flex items-center justify-between w-full mb-1 px-0.5">
                   ${c.flagHtml}
-                  <span class="font-mono text-[10px] font-black px-1.5 py-0.5 rounded border border-amber-400/40 text-amber-300/90 bg-amber-500/10 tracking-widest">${c.code}</span>
+                  <span class="text-[10px] font-bold text-slate-600 dark:text-indigo-200/70 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">${flightsLabel}</span>
                 </div>
-                <div class="w-full">
-                  <p class="font-display font-extrabold text-xs sm:text-sm text-white group-hover:text-amber-300 transition-colors truncate">${c.name}</p>
-                  <div class="flex items-center justify-between gap-1 mt-1.5 pt-1.5 border-t border-white/10">
-                    <span class="text-[10px] font-bold text-indigo-200/80">${flightsLabel}</span>
-                    <span class="text-[9px] font-mono text-indigo-300/50 truncate max-w-[75px]">${airportsList}</span>
-                  </div>
+                <div class="w-full py-1 transition-transform duration-300 group-hover:scale-105">
+                  ${stampSvg}
                 </div>
+                ${
+                  firstDateStr
+                    ? `<div class="w-full mt-1 pt-1 border-t border-amber-900/10 dark:border-white/10 text-[9px] font-semibold text-slate-500 dark:text-indigo-300/60 tracking-wide">
+                         ${firstEntryLabel}: <span class="font-mono font-bold text-slate-700 dark:text-indigo-200/80">${firstDateStr}</span>
+                       </div>`
+                    : ""
+                }
               </button>
             `;
           })
@@ -1614,6 +1748,17 @@ window.renderPassportView = function (flightsInput) {
     getFlights().then((f) => processRender(f || []));
   }
 };
+
+// 🎨 Stempel automatisch neu färben, wenn im Profil zwischen Light- und Dark-Mode gewechselt wird
+if (typeof MutationObserver !== "undefined" && !window._passportThemeObserverBound) {
+  window._passportThemeObserverBound = true;
+  new MutationObserver(() => {
+    const contPassport = document.getElementById("passport-grid-container");
+    if (contPassport && !contPassport.classList.contains("hidden") && typeof window.renderPassportView === "function") {
+      window.renderPassportView();
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+}
 
 /**
  * Hauptfunktion zum Aufbereiten der Flugdaten und Aktualisieren der Charts.
@@ -2032,7 +2177,7 @@ function generateFlightRouteSvg(flight, geoJson) {
 }
 
 /**
- * 🛂 Baut Seite 2 des Passports: Kompakte Länder-Stempel-Übersicht mit Flaggen & Flugzahlen
+ * 🛂 Baut Seite 2 des Passports: Echte Reisepass-Stempel-Seite auf hellem Pass-Papier
  */
 function buildPassportStampsPageHtml(passport) {
   if (!passport || !Array.isArray(passport.countries) || passport.countries.length === 0) return "";
@@ -2041,31 +2186,24 @@ function buildPassportStampsPageHtml(passport) {
   const countriesLabel = getTranslation("passport.countries") || "Länder";
   const worldShareLabel = getTranslation("passport.worldShare") || "der Welt";
   const continentsLabel = getTranslation("passport.continents") || "Kontinente";
-  const flightsTpl = getTranslation("passport.flightsCount") || "{count} Flüge";
   const pctNum = Math.max(2, parseFloat(passport.worldPercent) || 0);
   const pctStr = String(passport.worldPercent).replace(".", ",");
 
   const stampCardsHtml = passport.countries
     .map((c) => {
-      const airportsStr = Array.from(c.airports || []).slice(0, 3).join(", ");
-      const flightsText = flightsTpl.replace("{count}", c.flights.length);
       const flagImg =
         c.code && c.code.length === 2 && c.code !== "XX"
-          ? `<img src="https://flagcdn.com/w40/${c.code.toLowerCase()}.png" style="width: 24px; height: 16px; border-radius: 3px; object-fit: cover; border: 1px solid rgba(0,0,0,0.12); flex-shrink: 0;" alt="${c.code}">`
-          : `<span style="font-size: 14px; line-height: 1;">🌍</span>`;
+          ? `<img src="https://flagcdn.com/w40/${c.code.toLowerCase()}.png" class="print-flag-img" style="border-radius: 3px; border: 1px solid rgba(0,0,0,0.12); flex-shrink: 0;" alt="${c.code}">`
+          : `<span style="font-size: 13px; line-height: 1;">🌍</span>`;
+      const stampSvg = window.generatePassportStampSvg(c, "print");
 
       return `
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; break-inside: avoid;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
-            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
-              ${flagImg}
-              <span style="font-size: 0.78rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${c.name}</span>
-            </div>
-            <span style="font-family: 'Courier New', monospace; font-size: 0.65rem; font-weight: 800; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 5px; border-radius: 4px; flex-shrink: 0;">${c.code}</span>
+        <div style="background: #fffdf8; border: 1px solid #e7e2d5; border-radius: 10px; padding: 6px 8px 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; page-break-inside: avoid; break-inside: avoid; position: relative;">
+          <div style="position: absolute; top: 5px; left: 6px; z-index: 2;">
+            ${flagImg}
           </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px dashed #cbd5e1; font-size: 0.68rem;">
-            <strong style="color: #4f46e5;">${flightsText}</strong>
-            <span style="font-family: 'Courier New', monospace; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;">${airportsStr}</span>
+          <div style="width: 100%; padding-top: 6px;">
+            ${stampSvg}
           </div>
         </div>
       `;
@@ -2076,25 +2214,25 @@ function buildPassportStampsPageHtml(passport) {
     <table class="print-table" role="presentation" style="width: 100%; border-collapse: collapse; page-break-before: always !important;">
       <tr>
         <td style="width: 100%; vertical-align: top; padding: 0;">
-          <div class="print-flight-entry" style="font-family: 'Inter', Arial, sans-serif; color: #1e293b; padding: 4px 2px;">
+          <div class="print-flight-entry" style="font-family: 'Inter', Arial, sans-serif; color: #1e293b; padding: 14px; background: #faf7f0; border: 2px solid #e2dccb; border-radius: 18px;">
             
             <!-- Header der Stempel-Seite -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px;">
               <div>
-                <div style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: #d97706;">AvioSphere Passport</div>
-                <h2 style="font-size: 1.45rem; font-weight: 900; color: #1e3a8a; margin: 2px 0 0 0;">${stampsTitle}</h2>
+                <div style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: #b45309;">VISAS • AVIOSPHERE PASSPORT</div>
+                <h2 style="font-size: 1.4rem; font-weight: 900; color: #1e3a8a; margin: 2px 0 0 0;">${stampsTitle}</h2>
               </div>
-              <div style="text-align: right; font-size: 0.78rem; font-weight: 700; color: #475569;">
-                <span style="color: #d97706; font-weight: 900;">${passport.count} ${countriesLabel}</span> • ${pctStr}% ${worldShareLabel} • ${passport.continentsCount}/7 ${continentsLabel}
+              <div style="text-align: right; font-size: 0.76rem; font-weight: 700; color: #475569;">
+                <span style="color: #b45309; font-weight: 900;">${passport.count} ${countriesLabel}</span> • ${pctStr}% ${worldShareLabel} • ${passport.continentsCount}/7 ${continentsLabel}
               </div>
             </div>
 
             <!-- Welt-Fortschrittsbalken -->
-            <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 16px;">
+            <div style="width: 100%; height: 7px; background: #e5e0d3; border-radius: 999px; overflow: hidden; margin-bottom: 14px;">
               <div style="width: ${pctNum}%; height: 100%; background: linear-gradient(90deg, #f59e0b 0%, #06b6d4 55%, #10b981 100%);"></div>
             </div>
 
-            <!-- Kompaktes 3-Spalten-Raster für alle Länder-Stempel -->
+            <!-- 3-Spalten-Raster mit echten Tintenstempeln -->
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
               ${stampCardsHtml}
             </div>
@@ -2329,7 +2467,50 @@ async function buildAndPrintHtml(flightsToPrint, title, passportMeta = null) {
       `
       : "";
 
-    // Nur echte, nicht-leere Foto-URLs anzeigen (behebt leere "MEINE FOTOS"-Überschrift bei #1)
+    // 🛂 Individueller Einreise-Stempel für genau diesen Flug (Zielland, Ziel-Airport & exaktes Flugdatum)
+    let flightEntryStampHtml = "";
+    if (arrCC && typeof window.generatePassportStampSvg === "function") {
+      const arrCountryName = typeof window.getCountryName === "function" ? window.getCountryName(arrCC) : arrCC;
+      const stampFooter = flight.flightNumber
+        ? `ENTRY • ${flight.flightNumber}`
+        : `ENTRY • #${flight.flightLogNumber}`;
+      const stampSvg = window.generatePassportStampSvg(
+        { code: arrCC, name: arrCountryName, airports: new Set([arrCode]), flights: [flight] },
+        "print",
+        {
+          dateOverride: flight.date,
+          airportOverride: arrCode,
+          footerOverride: stampFooter,
+          seedOffset: flight.flightLogNumber || index,
+        }
+      );
+      flightEntryStampHtml = `
+        <div style="width: 158px; flex-shrink: 0; padding: 2px;">
+          ${stampSvg}
+        </div>
+      `;
+    }
+
+    // Notizen (links) und Einreise-Stempel (rechts) harmonisch in einer Zeile kombinieren
+    const notesAndStampRowHtml =
+      notesHtml || flightEntryStampHtml
+        ? `
+          <div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 14px; page-break-inside: avoid; break-inside: avoid;">
+            <div style="flex: 1; min-width: 0;">
+              ${
+                notesHtml
+                  ? notesHtml.replace("margin-top: 12px;", "margin-top: 0;")
+                  : `<div style="border-top: 1px dashed #cbd5e1; padding-top: 8px; font-size: 0.68rem; font-family: 'Courier New', monospace; color: #64748b; letter-spacing: 0.08em; text-transform: uppercase;">
+                       IMMIGRATION ENTRY • ${depCode} ➔ ${arrCode} • #${flight.flightLogNumber}
+                     </div>`
+              }
+            </div>
+            ${flightEntryStampHtml}
+          </div>
+        `
+        : "";
+    
+      // Nur echte, nicht-leere Foto-URLs anzeigen (behebt leere "MEINE FOTOS"-Überschrift bei #1)
     const validPhotos = Array.isArray(flight.photo_url)
       ? flight.photo_url.filter((u) => typeof u === "string" && u.trim() !== "")
       : [];
@@ -2426,9 +2607,9 @@ async function buildAndPrintHtml(flightsToPrint, title, passportMeta = null) {
           </div>
         </div>
 
-        <!-- 5. FLUGZEUG-BANNER, NOTIZEN & EIGENE FOTOS -->
+        <!-- 5. FLUGZEUG-BANNER, NOTIZEN + EINREISE-STEMPEL & EIGENE FOTOS -->
         ${aircraftPhotoHtml}
-        ${notesHtml}
+        ${notesAndStampRowHtml}
         ${photosHtml}
 
       </div>
@@ -3473,10 +3654,11 @@ window.sharePassportScreenshot = async function () {
         "info"
       );
     }
+    const isDark = document.documentElement.classList.contains("dark");
     const canvas = await html2canvas(passportPanel, {
       useCORS: true,
       allowTaint: false,
-      backgroundColor: "#0f172a",
+      backgroundColor: isDark ? "#0f172a" : "#f7f2e7",
       scale: 2,
     });
     const isNative = typeof Capacitor !== "undefined" && Capacitor.isNativePlatform();
