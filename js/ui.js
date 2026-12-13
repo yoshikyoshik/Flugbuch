@@ -1770,29 +1770,363 @@ function renderAllCharts(labels, flightsData, distanceData, timeData) {
 }
 
 // DRUCKEN
+// =================================================================
+// 🗺️ DRUCK-HELFER: 2D-VEKTORKARTE (INLINE SVG) MIT ECHTEM GPS-TRACK
+// =================================================================
+
+async function ensurePrintGeoJson() {
+  if (typeof countriesGeoJSON !== "undefined" && countriesGeoJSON && countriesGeoJSON.features) {
+    return countriesGeoJSON;
+  }
+  if (window._printWorldGeoJson) return window._printWorldGeoJson;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      "https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json",
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      window._printWorldGeoJson = data;
+      if (typeof countriesGeoJSON !== "undefined") countriesGeoJSON = data;
+      return data;
+    }
+  } catch (e) {
+    console.warn("GeoJSON für Druck-Karte nicht geladen, nutze Fallback ohne Umrisse:", e);
+  }
+  return null;
+}
+
 /**
- * NEU: Kernfunktion, die eine Flugliste entgegennimmt und das Druck-HTML generiert.
- * @param {Array<Object>} flightsToPrint - Die vor-gefilterte Liste der Flüge.
- * @param {string} title - Der Titel für das Deckblatt.
+ * Berechnet eine gekrümmte Großkreis-Route (Orthodrome) zwischen zwei Koordinaten
  */
-async function buildAndPrintHtml(flightsToPrint, title) {
-  // 1. Prüfen, ob Flüge vorhanden sind
+function buildGreatCirclePoints(lat1, lon1, lat2, lon2, segments = 36) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const toDeg = (r) => (r * 180) / Math.PI;
+
+  const phi1 = toRad(lat1), lam1 = toRad(lon1);
+  const phi2 = toRad(lat2), lam2 = toRad(lon2);
+
+  const sinDphi = Math.sin((phi2 - phi1) / 2);
+  const sinDlam = Math.sin((lam2 - lam1) / 2);
+  const a = sinDphi * sinDphi + Math.cos(phi1) * Math.cos(phi2) * sinDlam * sinDlam;
+  const delta = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+
+  if (delta < 0.0001) return [[lat1, lon1], [lat2, lon2]];
+
+  const pts = [];
+  for (let i = 0; i <= segments; i++) {
+    const f = i / segments;
+    const A = Math.sin((1 - f) * delta) / Math.sin(delta);
+    const B = Math.sin(f * delta) / Math.sin(delta);
+    const x = A * Math.cos(phi1) * Math.cos(lam1) + B * Math.cos(phi2) * Math.cos(lam2);
+    const y = A * Math.cos(phi1) * Math.sin(lam1) + B * Math.cos(phi2) * Math.sin(lam2);
+    const z = A * Math.sin(phi1) + B * Math.sin(phi2);
+    pts.push([toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), toDeg(Math.atan2(y, x))]);
+  }
+  return pts;
+}
+
+/**
+ * Erzeugt eine gestochen scharfe 2D-Vektorkarte (SVG) für einen einzelnen Flug
+ */
+function generateFlightRouteSvg(flight, geoJson) {
+  const depAirport = window.airportData?.[flight.departure];
+  const arrAirport = window.airportData?.[flight.arrival];
+
+  const depLat = parseFloat(flight.depLat ?? depAirport?.lat);
+  const depLon = parseFloat(flight.depLon ?? depAirport?.lon);
+  const arrLat = parseFloat(flight.arrLat ?? arrAirport?.lat);
+  const arrLon = parseFloat(flight.arrLon ?? arrAirport?.lon);
+
+  if ([depLat, depLon, arrLat, arrLon].some((v) => isNaN(v))) return "";
+
+  const W = 680;
+  const H = 230;
+  const mercY = (lat) => {
+    const clamped = Math.max(-80, Math.min(80, lat));
+    return Math.log(Math.tan(Math.PI / 4 + ((clamped * Math.PI) / 180) / 2)) * (180 / Math.PI);
+  };
+
+  // 1. Echten GPS-Track (Array oder JSON-String) oder Großkreis verwenden
+  let parsedTrack = flight.gps_track;
+  if (typeof parsedTrack === "string") {
+    try { parsedTrack = JSON.parse(parsedTrack); } catch (e) { parsedTrack = null; }
+  }
+  const hasRealGps = Array.isArray(parsedTrack) && parsedTrack.length > 2;
+  let rawPoints = [];
+
+  if (hasRealGps) {
+    const track = parsedTrack.filter((p) => Array.isArray(p) && p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1]));
+    const maxPts = 110;
+    if (track.length > maxPts) {
+      const step = (track.length - 1) / (maxPts - 1);
+      for (let i = 0; i < maxPts; i++) {
+        rawPoints.push(track[Math.round(i * step)]);
+      }
+    } else {
+      rawPoints = track;
+    }
+  } else {
+    rawPoints = buildGreatCirclePoints(depLat, depLon, arrLat, arrLon, 36);
+  }
+
+  if (rawPoints.length < 2) {
+    rawPoints = buildGreatCirclePoints(depLat, depLon, arrLat, arrLon, 36);
+  }
+
+  // 2. Datumsgrenze (Antimeridian) sauber abfangen (z.B. Transpazifik-Flüge)
+  let crossesDateline = false;
+  for (let i = 1; i < rawPoints.length; i++) {
+    if (Math.abs(rawPoints[i][1] - rawPoints[i - 1][1]) > 180) {
+      crossesDateline = true;
+      break;
+    }
+  }
+  const normLon = (lon) => (crossesDateline && lon < 0 ? lon + 360 : lon);
+
+  const projPoints = rawPoints.map(([lat, lon]) => [normLon(lon), mercY(lat)]);
+  const startPt = [normLon(depLon), mercY(depLat)];
+  const endPt = [normLon(arrLon), mercY(arrLat)];
+
+  // 3. Bounding-Box mit harmonischem Seitenverhältnis berechnen
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  [...projPoints, startPt, endPt].forEach(([x, y]) => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  });
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  let spanX = Math.max(maxX - minX, 8) * 1.45;
+  let spanY = Math.max(maxY - minY, 4) * 1.55;
+
+  const targetRatio = W / H;
+  if (spanX / spanY > targetRatio) {
+    spanY = spanX / targetRatio;
+  } else {
+    spanX = spanY * targetRatio;
+  }
+
+  const viewMinX = cx - spanX / 2;
+  const viewMaxX = cx + spanX / 2;
+  const viewMinY = cy - spanY / 2;
+  const viewMaxY = cy + spanY / 2;
+
+  const toSvgX = (x) => ((x - viewMinX) / spanX) * W;
+  const toSvgY = (y) => ((viewMaxY - y) / spanY) * H;
+
+  // 4. Dezentes Koordinaten-Gitter zeichnen
+  const gridStep = spanX > 80 ? 20 : spanX > 30 ? 10 : 5;
+  let gridLines = "";
+  const startLonGrid = Math.floor(viewMinX / gridStep) * gridStep;
+  for (let lon = startLonGrid; lon <= viewMaxX; lon += gridStep) {
+    const gx = toSvgX(lon).toFixed(1);
+    gridLines += `<line x1="${gx}" y1="0" x2="${gx}" y2="${H}" stroke="#dbe6f2" stroke-width="0.8" stroke-dasharray="3 3"/>`;
+  }
+  const startLatGrid = Math.max(-75, Math.floor(Math.min(depLat, arrLat) / gridStep) * gridStep - gridStep * 4);
+  const endLatGrid = Math.min(75, Math.ceil(Math.max(depLat, arrLat) / gridStep) * gridStep + gridStep * 4);
+  for (let lat = startLatGrid; lat <= endLatGrid; lat += gridStep) {
+    const gy = toSvgY(mercY(lat));
+    if (gy >= 0 && gy <= H) {
+      gridLines += `<line x1="0" y1="${gy.toFixed(1)}" x2="${W}" y2="${gy.toFixed(1)}" stroke="#dbe6f2" stroke-width="0.8" stroke-dasharray="3 3"/>`;
+    }
+  }
+
+  // 5. Landmassen & Grenzen aus GeoJSON rendern (mit schnellem Viewport-Culling)
+  let landPaths = "";
+  if (geoJson && Array.isArray(geoJson.features)) {
+    const offsets = crossesDateline ? [0, 360] : (viewMinX < -180 ? [-360, 0] : viewMaxX > 180 ? [0, 360] : [0]);
+
+    const renderRing = (ring, lonOffset) => {
+      let rMinX = Infinity, rMaxX = -Infinity, rMinY = Infinity, rMaxY = -Infinity;
+      const coords = [];
+      for (let i = 0; i < ring.length; i++) {
+        const x = ring[i][0] + lonOffset;
+        const y = mercY(ring[i][1]);
+        if (x < rMinX) rMinX = x;
+        if (x > rMaxX) rMaxX = x;
+        if (y < rMinY) rMinY = y;
+        if (y > rMaxY) rMaxY = y;
+        coords.push([x, y]);
+      }
+      if (rMaxX < viewMinX || rMinX > viewMaxX || rMaxY < viewMinY || rMinY > viewMaxY) {
+        return "";
+      }
+      let d = "";
+      for (let i = 0; i < coords.length; i++) {
+        const sx = toSvgX(coords[i][0]).toFixed(1);
+        const sy = toSvgY(coords[i][1]).toFixed(1);
+        d += (i === 0 ? "M" : "L") + sx + " " + sy;
+      }
+      return d + "Z ";
+    };
+
+    geoJson.features.forEach((feat) => {
+      const geom = feat.geometry;
+      if (!geom || !geom.coordinates) return;
+      let dFeature = "";
+      offsets.forEach((off) => {
+        if (geom.type === "Polygon") {
+          geom.coordinates.forEach((ring) => { dFeature += renderRing(ring, off); });
+        } else if (geom.type === "MultiPolygon") {
+          geom.coordinates.forEach((poly) => {
+            poly.forEach((ring) => { dFeature += renderRing(ring, off); });
+          });
+        }
+      });
+      if (dFeature) {
+        landPaths += `<path d="${dFeature}" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9" stroke-linejoin="round"/>`;
+      }
+    });
+  }
+
+  // 6. Flugpfad (Route)
+  const routeColor = hasRealGps ? "#059669" : "#4f46e5";
+  const routeD = projPoints
+    .map(([x, y], idx) => `${idx === 0 ? "M" : "L"}${toSvgX(x).toFixed(1)} ${toSvgY(y).toFixed(1)}`)
+    .join(" ");
+
+  const sx1 = toSvgX(startPt[0]);
+  const sy1 = toSvgY(startPt[1]);
+  const sx2 = toSvgX(endPt[0]);
+  const sy2 = toSvgY(endPt[1]);
+
+  const clampX = (x) => Math.max(30, Math.min(W - 30, x));
+  const clampY = (y) => (y < 28 ? y + 22 : y - 12);
+
+  const badgeText = hasRealGps ? "GPS-TRACK" : "ROUTE";
+  const badgeBg = hasRealGps ? "#d1fae5" : "#e0e7ff";
+  const badgeColor = hasRealGps ? "#065f46" : "#3730a3";
+
+  return `
+    <div style="margin: 14px 0; border-radius: 14px; overflow: hidden; border: 1px solid #cbd5e1; background: #eef4fa; page-break-inside: avoid; break-inside: avoid;">
+      <svg viewBox="0 0 ${W} ${H}" width="100%" style="display: block; height: auto;" xmlns="http://www.w3.org/2000/svg">
+        <rect width="${W}" height="${H}" fill="#eef4fa"/>
+        ${gridLines}
+        ${landPaths}
+        <path d="${routeD}" fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+        <path d="${routeD}" fill="none" stroke="${routeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" ${hasRealGps ? "" : 'stroke-dasharray="6 4"'}/>
+        <circle cx="${sx1.toFixed(1)}" cy="${sy1.toFixed(1)}" r="5.5" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/>
+        <circle cx="${sx2.toFixed(1)}" cy="${sy2.toFixed(1)}" r="5.5" fill="${routeColor}" stroke="#ffffff" stroke-width="2"/>
+        <g>
+          <rect x="${(clampX(sx1) - 22).toFixed(1)}" y="${(clampY(sy1) - 11).toFixed(1)}" width="44" height="16" rx="4" fill="#1e293b" opacity="0.9"/>
+          <text x="${clampX(sx1).toFixed(1)}" y="${clampY(sy1).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800">${flight.departure || ""}</text>
+        </g>
+        <g>
+          <rect x="${(clampX(sx2) - 22).toFixed(1)}" y="${(clampY(sy2) - 11).toFixed(1)}" width="44" height="16" rx="4" fill="${routeColor}" opacity="0.95"/>
+          <text x="${clampX(sx2).toFixed(1)}" y="${clampY(sy2).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800">${flight.arrival || ""}</text>
+        </g>
+        <g>
+          <rect x="${W - 86}" y="10" width="76" height="18" rx="9" fill="${badgeBg}" stroke="${badgeColor}" stroke-opacity="0.25" stroke-width="1"/>
+          <text x="${W - 48}" y="22" text-anchor="middle" fill="${badgeColor}" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="800" letter-spacing="0.8">${badgeText}</text>
+        </g>
+      </svg>
+    </div>
+  `;
+}
+
+/**
+ * 🛂 Baut Seite 2 des Passports: Kompakte Länder-Stempel-Übersicht mit Flaggen & Flugzahlen
+ */
+function buildPassportStampsPageHtml(passport) {
+  if (!passport || !Array.isArray(passport.countries) || passport.countries.length === 0) return "";
+
+  const stampsTitle = getTranslation("passport.stampsTitle") || "Gesammelte Länder-Stempel";
+  const countriesLabel = getTranslation("passport.countries") || "Länder";
+  const worldShareLabel = getTranslation("passport.worldShare") || "der Welt";
+  const continentsLabel = getTranslation("passport.continents") || "Kontinente";
+  const flightsTpl = getTranslation("passport.flightsCount") || "{count} Flüge";
+  const pctNum = Math.max(2, parseFloat(passport.worldPercent) || 0);
+  const pctStr = String(passport.worldPercent).replace(".", ",");
+
+  const stampCardsHtml = passport.countries
+    .map((c) => {
+      const airportsStr = Array.from(c.airports || []).slice(0, 3).join(", ");
+      const flightsText = flightsTpl.replace("{count}", c.flights.length);
+      const flagImg =
+        c.code && c.code.length === 2 && c.code !== "XX"
+          ? `<img src="https://flagcdn.com/w40/${c.code.toLowerCase()}.png" style="width: 24px; height: 16px; border-radius: 3px; object-fit: cover; border: 1px solid rgba(0,0,0,0.12); flex-shrink: 0;" alt="${c.code}">`
+          : `<span style="font-size: 14px; line-height: 1;">🌍</span>`;
+
+      return `
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; break-inside: avoid;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+              ${flagImg}
+              <span style="font-size: 0.78rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${c.name}</span>
+            </div>
+            <span style="font-family: 'Courier New', monospace; font-size: 0.65rem; font-weight: 800; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 1px 5px; border-radius: 4px; flex-shrink: 0;">${c.code}</span>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px dashed #cbd5e1; font-size: 0.68rem;">
+            <strong style="color: #4f46e5;">${flightsText}</strong>
+            <span style="font-family: 'Courier New', monospace; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;">${airportsStr}</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <table class="print-table" role="presentation" style="width: 100%; border-collapse: collapse; page-break-before: always !important;">
+      <tr>
+        <td style="width: 100%; vertical-align: top; padding: 0;">
+          <div class="print-flight-entry" style="font-family: 'Inter', Arial, sans-serif; color: #1e293b; padding: 4px 2px;">
+            
+            <!-- Header der Stempel-Seite -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px;">
+              <div>
+                <div style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: #d97706;">AvioSphere Passport</div>
+                <h2 style="font-size: 1.45rem; font-weight: 900; color: #1e3a8a; margin: 2px 0 0 0;">${stampsTitle}</h2>
+              </div>
+              <div style="text-align: right; font-size: 0.78rem; font-weight: 700; color: #475569;">
+                <span style="color: #d97706; font-weight: 900;">${passport.count} ${countriesLabel}</span> • ${pctStr}% ${worldShareLabel} • ${passport.continentsCount}/7 ${continentsLabel}
+              </div>
+            </div>
+
+            <!-- Welt-Fortschrittsbalken -->
+            <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 16px;">
+              <div style="width: ${pctNum}%; height: 100%; background: linear-gradient(90deg, #f59e0b 0%, #06b6d4 55%, #10b981 100%);"></div>
+            </div>
+
+            <!-- Kompaktes 3-Spalten-Raster für alle Länder-Stempel -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+              ${stampCardsHtml}
+            </div>
+
+          </div>
+        </td>
+      </tr>
+    </table>
+    <hr class="page-break">
+  `;
+}
+
+// =================================================================
+// 📖 DRUCKEN: PREMIUM BOARDING-PASS & PASSPORT PDF GENERATOR
+// =================================================================
+async function buildAndPrintHtml(flightsToPrint, title, passportMeta = null) {
   if (!flightsToPrint || flightsToPrint.length === 0) {
     showMessage(getTranslation("print.errorTitle"), getTranslation("print.errorNoFlights"), "error");
     return;
   }
 
-  // 2. Stelle sicher, dass die Flüge nummeriert sind
+  // GeoJSON einmalig vorab laden (für gestochen scharfe 2D-Karten auf jeder Seite)
+  const worldGeoJson = await ensurePrintGeoJson();
+
   const sequencedFlights = resequenceAndAssignNumbers([...flightsToPrint]);
 
-  // 3. Finde das ECHTE Start- und Enddatum VOR der UI-Sortierung
   const dateSortedFlights = [...sequencedFlights].sort(
     (a, b) => new Date(a.date) - new Date(b.date)
   );
   const firstDate = dateSortedFlights[0].date;
   const lastDate = dateSortedFlights[dateSortedFlights.length - 1].date;
 
-  // 4. Wende die aktuelle UI-Sortierung an
   const sortKey = currentSort.key;
   const direction = currentSort.direction === "asc" ? 1 : -1;
   sequencedFlights.sort((a, b) => {
@@ -1800,105 +2134,314 @@ async function buildAndPrintHtml(flightsToPrint, title) {
     const valB = b[sortKey];
     let comparison = 0;
     if (typeof valA === "number") comparison = valA - valB;
-    else if (sortKey === "date")
-      comparison = new Date(a.date) - new Date(b.date);
+    else if (sortKey === "date") comparison = new Date(a.date) - new Date(b.date);
     else comparison = (valA || "").localeCompare(valB || "");
     return comparison * direction;
   });
 
-  // 5. Statistiken berechnen
   const stats = calculateStatistics(sequencedFlights);
-  const totalMinutes = sequencedFlights.reduce(
-    (sum, f) => sum + parseFlightTimeToMinutes(f),
-    0
-  );
+  const totalMinutes = sequencedFlights.reduce((sum, f) => sum + parseFlightTimeToMinutes(f), 0);
   const totalTimeStr = `${Math.floor(totalMinutes / 60)} ${getTranslation("units.hoursShort")} ${totalMinutes % 60} ${getTranslation("units.minutesShort")}`;
 
-  let html = "";
+  let html = `
+    <style>
+      .print-cover-page, .print-flight-entry, .print-flight-entry * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        box-sizing: border-box;
+      }
+      #print-view-content .print-flight-entry img.print-airline-logo,
+      .print-flight-entry img.print-airline-logo {
+        width: 30px !important;
+        height: 30px !important;
+        max-width: 30px !important;
+        max-height: 30px !important;
+        object-fit: contain !important;
+      }
+      #print-view-content .print-flight-entry img.print-airline-logo-wide,
+      .print-flight-entry img.print-airline-logo-wide {
+        width: auto !important;
+        height: 22px !important;
+        max-width: 88px !important;
+        max-height: 22px !important;
+        object-fit: contain !important;
+      }
+      #print-view-content .print-flight-entry img.print-flag-img,
+      .print-flight-entry img.print-flag-img {
+        width: 22px !important;
+        height: 15px !important;
+        max-width: 22px !important;
+        max-height: 15px !important;
+        object-fit: cover !important;
+      }
+      #print-view-content .print-flight-entry img.print-aircraft-img,
+      .print-flight-entry img.print-aircraft-img {
+        width: 100% !important;
+        height: 165px !important;
+        max-height: 165px !important;
+        object-fit: cover !important;
+      }
+      #print-view-content .print-flight-entry img.print-user-photo,
+      .print-flight-entry img.print-user-photo {
+        width: 100% !important;
+        height: 165px !important;
+        max-height: 165px !important;
+        object-fit: cover !important;
+      }
+    </style>
+  `;
 
-  // 6. HTML für das Deckblatt
-  html += `
-        <div class="print-cover-page" style="font-family: 'Inter', sans-serif; padding: 1rem; text-align: center;">
-          <h1 style="font-size: 2.5rem; font-weight: 800; color: #4F46E5; margin-top: 4rem;">${getTranslation("print.coverTitle")}</h1>
-          <p style="font-size: 1.25rem; color: #374151; margin-bottom: 5rem;">${title}</p>
+  // 1. DECKBLATT (Passport-Modus oder Standard-Flugbuch)
+  if (passportMeta) {
+    const { pilotName, passport, mrz1, mrz2, continentListHtml } = passportMeta;
+
+    html += `
+      <div class="print-cover-page" style="font-family: 'Inter', Arial, sans-serif; padding: 1.5rem; text-align: center; min-height: 235mm; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #e2e8f0; border-radius: 20px; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);">
+        <div style="margin-top: 3rem;">
+          <p style="font-size: 0.75rem; font-weight: 800; letter-spacing: 0.3em; color: #64748b; margin-bottom: 0.6rem; text-transform: uppercase;">${getTranslation("passport.docType") || "OFFIZIELLER LUFTFAHRT-REISEPASS"}</p>
+          <h1 style="font-size: 2.6rem; font-weight: 900; color: #1e3a8a; margin: 0 0 1.2rem 0; letter-spacing: -0.02em;">AvioSphere Passport</h1>
+          <div style="width: 4.5rem; height: 4.5rem; background: #dbeafe; color: #1e3a8a; border-radius: 1.25rem; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; margin: 0 auto 2rem auto; border: 1px solid #bfdbfe;">🛂</div>
+        </div>
+
+        <div style="flex-grow: 1;">
+          <h2 style="font-size: 1.65rem; font-weight: 800; color: #0f172a; margin-bottom: 0.4rem;">${pilotName}</h2>
+          <p style="font-size: 1.15rem; font-weight: 700; color: #d97706; margin-bottom: 0.4rem;">${passport.count} ${getTranslation("passport.countries") || "Länder"} • ${passport.continentsCount}/7 ${getTranslation("passport.continents") || "Kontinente"}</p>
+          <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 2rem;">${sequencedFlights.length} ${getTranslation("stats.flights") || "Flüge"} • ${stats.totalDistance.toLocaleString("de-DE")} km • ${totalTimeStr}</p>
           
-          <div style="text-align: left; max-width: 400px; margin: 0 auto; border-top: 1px solid #E5E7EB; padding-top: 2rem;">
-            <h2 style="font-size: 1.5rem; font-weight: 700; color: #1F2937; margin-bottom: 1.5rem;">
-              ${getTranslation("print.summaryFor").replace("{count}", sequencedFlights.length)}
-            </h2>
-            <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.dateRange")}:</strong> ${firstDate} – ${lastDate}</p>
-            <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalDistance")}:</strong> ${stats.totalDistance.toLocaleString("de-DE")} km</p>
-            <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalTime")}:</strong> ${totalTimeStr}</p>
-            <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalCO2")}:</strong> ${stats.totalCO2.toLocaleString("de-DE")} kg CO₂</p>
+          <h3 style="font-size: 0.75rem; font-weight: 800; letter-spacing: 0.2em; color: #64748b; margin-bottom: 0.8rem; text-transform: uppercase;">${getTranslation("passport.continentsTitle") || "Bereiste Kontinente"}</h3>
+          ${continentListHtml}
+        </div>
+        
+        <div style="margin-bottom: 1rem; background: #f1f5f9; padding: 1rem 1.25rem; border-radius: 12px; border: 1px solid #cbd5e1;">
+          <div style="font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.6; letter-spacing: 0.14em; color: #334155; text-align: left; overflow: hidden; white-space: nowrap;">
+            ${mrz1}<br>${mrz2}
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 1b. SEITE 2: KOMPAKTE LÄNDER-STEMPEL-ÜBERSICHT (Alle Länder mit Flagge & Fluganzahl)
+    html += buildPassportStampsPageHtml(passport);
+  } else {
+    html += `
+      <div class="print-cover-page" style="font-family: 'Inter', Arial, sans-serif; padding: 1.5rem; text-align: center;">
+        <h1 style="font-size: 2.5rem; font-weight: 800; color: #4F46E5; margin-top: 4rem;">${getTranslation("print.coverTitle")}</h1>
+        <p style="font-size: 1.25rem; color: #374151; margin-bottom: 5rem;">${title}</p>
+        
+        <div style="text-align: left; max-width: 420px; margin: 0 auto; border-top: 2px solid #E5E7EB; padding-top: 2rem;">
+          <h2 style="font-size: 1.4rem; font-weight: 700; color: #1F2937; margin-bottom: 1.5rem;">
+            ${getTranslation("print.summaryFor").replace("{count}", sequencedFlights.length)}
+          </h2>
+          <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.dateRange")}:</strong> ${firstDate} – ${lastDate}</p>
+          <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalDistance")}:</strong> ${stats.totalDistance.toLocaleString("de-DE")} km</p>
+          <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalTime")}:</strong> ${totalTimeStr}</p>
+          <p style="font-size: 1rem; margin-bottom: 0.5rem;"><strong>${getTranslation("print.totalCO2")}:</strong> ${stats.totalCO2.toLocaleString("de-DE")} kg CO₂</p>
+        </div>
+      </div>
+    `;
+  }
+
+  const fmtTs = (ts) => {
+    if (!ts) return null;
+    const d = new Date(ts * 1000);
+    return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0");
+  };
+
+  // 2. EINZELNE FLUGSEITEN IM PREMIUM BOARDING-PASS & ATLAS DESIGN
+  sequencedFlights.forEach((flight, index) => {
+    const depCode = flight.departure || "---";
+    const arrCode = flight.arrival || "---";
+    const depName = flight.depName || (window.airportData?.[depCode]?.name) || depCode;
+    const arrName = flight.arrName || (window.airportData?.[arrCode]?.name) || arrCode;
+
+    const depCC = typeof window.getAirportCountryCode === "function" ? window.getAirportCountryCode(depCode) : null;
+    const arrCC = typeof window.getAirportCountryCode === "function" ? window.getAirportCountryCode(arrCode) : null;
+    const depFlagImg = depCC ? `<img src="https://flagcdn.com/w40/${depCC.toLowerCase()}.png" class="print-flag-img" style="border-radius: 3px; vertical-align: middle; margin-right: 6px; border: 1px solid rgba(0,0,0,0.1);" alt="">` : "";
+    const arrFlagImg = arrCC ? `<img src="https://flagcdn.com/w40/${arrCC.toLowerCase()}.png" class="print-flag-img" style="border-radius: 3px; vertical-align: middle; margin-left: 6px; border: 1px solid rgba(0,0,0,0.1);" alt="">` : "";
+
+    // Einheitliches quadratisches Airline-Symbol bevorzugen (ersetzt alte breite Wortmarken)
+    let resolvedAirlineLogo = flight.airline_logo || null;
+    let isSquareLogo = Boolean(resolvedAirlineLogo && resolvedAirlineLogo.includes("images.kiwi.com/airlines/"));
+
+    if (!isSquareLogo) {
+      let iata = "";
+      if (flight.airline && typeof window.AIRLINE_MAPPING !== "undefined") {
+        const cleanAir = flight.airline.trim().toLowerCase();
+        const hit = Object.values(window.AIRLINE_MAPPING).find(
+          (m) => m.name.toLowerCase() === cleanAir || (m.iata && m.iata.toLowerCase() === cleanAir)
+        );
+        if (hit && hit.iata) iata = hit.iata;
+      }
+      if (!iata && flight.flightNumber) {
+        const m = flight.flightNumber.trim().toUpperCase().match(/^([A-Z]{2}|[A-Z]\d|\d[A-Z])\d+/);
+        if (m) iata = m[1];
+      }
+      if (iata) {
+        resolvedAirlineLogo = `https://images.kiwi.com/airlines/128x128/${iata}.png`;
+        isSquareLogo = true;
+      }
+    }
+
+    const logoClass = isSquareLogo ? "print-airline-logo" : "print-airline-logo-wide";
+    const airlineLogoHtml = resolvedAirlineLogo
+      ? `<img src="${resolvedAirlineLogo}" class="${logoClass}" style="background: #ffffff; padding: 3px; border-radius: 7px; border: 1px solid #e2e8f0; display: block; flex-shrink: 0;" onerror="this.style.display='none'" alt="">`
+      : "";
+
+    const tripBadgeHtml = flight.trips && flight.trips.name
+      ? `<span style="display: inline-block; white-space: nowrap; flex-shrink: 0; background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-left: 8px;">🏝️ ${flight.trips.name}</span>`
+      : "";
+
+    const classBadgeHtml = flight.class
+      ? `<span style="display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.06em;">${flight.class}</span>`
+      : "";
+
+    const depTime = fmtTs(flight.dep_actual_ts || flight.dep_estimated_ts || flight.dep_time_ts);
+    const arrTime = fmtTs(flight.arr_actual_ts || flight.arr_estimated_ts || flight.arr_time_ts);
+    const depGateInfo = [flight.dep_terminal ? `T${flight.dep_terminal}` : "", flight.dep_gate ? `Gate ${flight.dep_gate}` : ""].filter(Boolean).join(" • ");
+    const arrGateInfo = [flight.arr_terminal ? `T${flight.arr_terminal}` : "", flight.arr_gate ? `Gate ${flight.arr_gate}` : ""].filter(Boolean).join(" • ");
+
+    const mapSvgHtml = generateFlightRouteSvg(flight, worldGeoJson);
+
+    const co2Val = flight.co2_kg ? `${flight.co2_kg.toLocaleString("de-DE")} kg` : "-";
+    const co2Color = flight.co2_compensated ? "#059669" : "#ea580c";
+    const co2Badge = flight.co2_compensated
+      ? `<div style="font-size: 0.65rem; font-weight: 800; color: #059669; margin-top: 2px;">🌱 ${getTranslation("co2.neutral") || "Klimaneutral"}</div>`
+      : "";
+
+    const aircraftPhotoHtml = flight.planespotters_url
+      ? `
+        <div style="margin-top: 12px; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; position: relative; page-break-inside: avoid; break-inside: avoid;">
+          <img src="${flight.planespotters_url}" class="print-aircraft-img" style="display: block;" alt="Aircraft">
+          <div style="background: #f8fafc; padding: 5px 12px; font-size: 0.68rem; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0;">
+            <span><strong>${flight.aircraftType || "-"}</strong> ${flight.registration ? `• ${flight.registration}` : ""}</span>
+            <span>📸 Planespotters.net / ${flight.planespotters_photographer || "-"}</span>
+          </div>
+        </div>
+      `
+      : "";
+
+    const notesHtml = flight.notes && flight.notes.trim() !== ""
+      ? `
+        <div style="margin-top: 12px; background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 0 10px 10px 0; page-break-inside: avoid; break-inside: avoid;">
+          <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #b45309; margin-bottom: 3px;">${getTranslation("logbook.flightEntryNotes") || "Notizen"}</div>
+          <p style="margin: 0; font-size: 0.85rem; color: #334155; font-style: italic; white-space: pre-wrap; line-height: 1.45;">${flight.notes}</p>
+        </div>
+      `
+      : "";
+
+    // Nur echte, nicht-leere Foto-URLs anzeigen (behebt leere "MEINE FOTOS"-Überschrift bei #1)
+    const validPhotos = Array.isArray(flight.photo_url)
+      ? flight.photo_url.filter((u) => typeof u === "string" && u.trim() !== "")
+      : [];
+
+    let photosHtml = "";
+    if (validPhotos.length > 0) {
+      photosHtml = `
+        <div style="margin-top: 12px;">
+          <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 8px;">${getTranslation("boardingPass.myPhotos") || "Meine Fotos"}</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            ${validPhotos
+              .map(
+                (url) =>
+                  `<div style="border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; page-break-inside: avoid; break-inside: avoid;">
+                     <img src="${url}" class="print-user-photo" alt="Flugfoto" style="display: block;">
+                   </div>`
+              )
+              .join("")}
           </div>
         </div>
       `;
-
-  // 7. HTML für jeden einzelnen Flug erstellen
-  sequencedFlights.forEach((flight, index) => {
-    const title = getTranslation("print.flightTitle")
-      .replace("{number}", flight.flightLogNumber)
-      .replace("{departure}", flight.departure)
-      .replace("{arrival}", flight.arrival);
-
-    let photosHtml = "";
-    if (flight.photo_url && flight.photo_url.length > 0) {
-      photosHtml +=
-        '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">';
-      photosHtml += flight.photo_url
-        .map(
-          (url) =>
-            `<div><img src="${url}" alt="Flugfoto" style="width: 100%; border-radius: 0.375rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"></div>`
-        )
-        .join("");
-      photosHtml += "</div>";
     }
 
-    // ACHTUNG: Hier bauen wir den Eintrag. 
-    // Ich füge die Reise-Info als Zeile unter dem Datum ein.
-    let flightEntryHtml = `
-        <div class="print-flight-entry" style="font-family: 'Inter', sans-serif;">
-            <h2 style="font-size: 1.5rem; font-weight: 700; color: #4F46E5; border-bottom: 1px solid #E5E7EB; padding-bottom: 0.5rem;">
-                ${title}
-            </h2>
-            <div style="margin-top: 1rem; line-height: 1.75;">
-                <p><strong>${getTranslation("logbook.flightEntryDate")}:</strong> ${flight.date}</p>
-                
-                ${ flight.trips && flight.trips.name 
-                    ? `<p><strong>${getTranslation("logbook.flightEntryTrip") || "Reise / Trip:"}</strong> ${flight.trips.name}</p>` 
-                    : '' 
-                }
-                <p><strong>${getTranslation("logbook.flightEntryRoute")}:</strong> ${flight.depName || flight.departure} ${getTranslation("logbook.routeSeparator")} ${flight.arrName || flight.arrival}</p>
-                <p><strong>${getTranslation("logbook.flightEntryDistance")}:</strong> ${flight.distance.toLocaleString("de-DE")} km</p>
-                <p><strong>${getTranslation("logbook.flightEntryDuration")}:</strong> ${window.formatFlightDuration(flight)}</p>
-                <hr style="margin: 0.75rem 0;">
-                <p><strong>${getTranslation("logbook.flightEntryAirline")}:</strong> ${flight.airline || "-"} (${flight.flightNumber || "-"})</p>
-                <p><strong>${getTranslation("logbook.flightEntryAircraft")}:</strong> ${flight.aircraftType || "-"} (${flight.registration || "-"})</p>
-                
-                ${
-                  flight.notes
-                    ? `
-                    <div style="margin-top: 1rem; border-left: 4px solid #C7D2FE; padding-left: 1rem; font-style: italic;">
-                        <strong style="font-style: normal;">${getTranslation("logbook.flightEntryNotes")}</strong>
-                        <p style="white-space: pre-wrap;">${flight.notes}</p>
-                    </div>
-                `
-                    : ""
-                }
-                
-                ${photosHtml}
+    const flightEntryHtml = `
+      <div class="print-flight-entry" style="font-family: 'Inter', Arial, sans-serif; color: #1e293b; padding: 4px 2px;">
+        
+        <!-- 1. BOARDING-PASS KOPFZEILE -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 16px; background: #1e293b; color: #ffffff; border-radius: 14px 14px 0 0;">
+          <div style="display: flex; align-items: center; flex-wrap: nowrap; min-width: 0;">
+            <span style="background: #4f46e5; color: #ffffff; font-size: 0.78rem; font-weight: 900; padding: 4px 10px; border-radius: 8px; letter-spacing: 0.05em; white-space: nowrap; flex-shrink: 0;">#${flight.flightLogNumber}</span>
+            <span style="margin-left: 10px; font-size: 0.85rem; font-weight: 700; color: #e2e8f0; white-space: nowrap; flex-shrink: 0;">${flight.date || "-"}</span>
+            ${tripBadgeHtml}
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+            ${airlineLogoHtml}
+            <div style="text-align: right; line-height: 1.2;">
+              <div style="font-size: 0.9rem; font-weight: 800; color: #ffffff; white-space: nowrap;">${flight.flightNumber || "-"}</div>
+              <div style="font-size: 0.7rem; color: #94a3b8; white-space: nowrap;">${flight.airline || "-"}</div>
             </div>
+          </div>
         </div>
+
+        <!-- 2. ROUTEN-HEADER (START ➔ ZIEL) -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 14px 14px; padding: 18px 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+            
+            <div style="flex: 1; text-align: left;">
+              <div style="font-size: 2rem; font-weight: 900; color: #1e3a8a; letter-spacing: -0.03em; line-height: 1; display: flex; align-items: center;">
+                ${depFlagImg}<span>${depCode}</span>
+              </div>
+              <div style="font-size: 0.78rem; font-weight: 600; color: #475569; margin-top: 4px;">${depName}</div>
+              ${depTime || depGateInfo ? `<div style="font-size: 0.7rem; color: #64748b; margin-top: 3px;">${depTime ? `🕒 ${depTime}` : ""} ${depGateInfo ? `• ${depGateInfo}` : ""}</div>` : ""}
+            </div>
+
+            <div style="text-align: center; padding: 0 12px;">
+              <div style="font-size: 1.4rem; color: #4f46e5; line-height: 1;">✈</div>
+              <div style="width: 70px; height: 2px; background: #cbd5e1; margin: 6px auto;"></div>
+              ${classBadgeHtml}
+            </div>
+
+            <div style="flex: 1; text-align: right;">
+              <div style="font-size: 2rem; font-weight: 900; color: #1e3a8a; letter-spacing: -0.03em; line-height: 1; display: flex; align-items: center; justify-content: flex-end;">
+                <span>${arrCode}</span>${arrFlagImg}
+              </div>
+              <div style="font-size: 0.78rem; font-weight: 600; color: #475569; margin-top: 4px;">${arrName}</div>
+              ${arrTime || arrGateInfo ? `<div style="font-size: 0.7rem; color: #64748b; margin-top: 3px;">${arrTime ? `🕒 ${arrTime}` : ""} ${arrGateInfo ? `• ${arrGateInfo}` : ""}</div>` : ""}
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 3. 2D-VEKTORKARTE MIT FLUGROUTE -->
+        ${mapSvgHtml}
+
+        <!-- 4. KENNZAHLEN-GRID (4 KACHELN) -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; page-break-inside: avoid; break-inside: avoid;">
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center;">
+            <div style="font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;">${getTranslation("boardingPass.distance") || "Distanz"}</div>
+            <div style="font-size: 0.95rem; font-weight: 900; color: #0f172a; margin-top: 3px;">${(flight.distance || 0).toLocaleString("de-DE")} km</div>
+          </div>
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center;">
+            <div style="font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;">${getTranslation("boardingPass.flightTime") || "Flugzeit"}</div>
+            <div style="font-size: 0.95rem; font-weight: 900; color: #4f46e5; margin-top: 3px;">${window.formatFlightDuration(flight)}</div>
+          </div>
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center;">
+            <div style="font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;">${getTranslation("boardingPass.aircraft") || "Flugzeug"}</div>
+            <div style="font-size: 0.88rem; font-weight: 900; color: #0f172a; margin-top: 3px;">${flight.aircraftType || "-"}</div>
+            <div style="font-size: 0.68rem; font-weight: 700; color: #64748b;">${flight.registration || (flight.seatNumber ? `Seat ${flight.seatNumber}` : "-")}</div>
+          </div>
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center;">
+            <div style="font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;">CO₂</div>
+            <div style="font-size: 0.95rem; font-weight: 900; color: ${co2Color}; margin-top: 3px;">${co2Val}</div>
+            ${co2Badge}
+          </div>
+        </div>
+
+        <!-- 5. FLUGZEUG-BANNER, NOTIZEN & EIGENE FOTOS -->
+        ${aircraftPhotoHtml}
+        ${notesHtml}
+        ${photosHtml}
+
+      </div>
     `;
 
     html += `
-        <table class="print-table" role="presentation" style="border-collapse: collapse; page-break-before: always !important;">
-            <tr>
-                <td style="width: 100%; vertical-align: top; padding: 0;">
-                    ${flightEntryHtml}
-                </td>
-            </tr>
-        </table>
+      <table class="print-table" role="presentation" style="width: 100%; border-collapse: collapse; page-break-before: always !important;">
+        <tr>
+          <td style="width: 100%; vertical-align: top; padding: 0;">
+            ${flightEntryHtml}
+          </td>
+        </tr>
+      </table>
     `;
 
     if (index < sequencedFlights.length - 1) {
@@ -1906,10 +2449,27 @@ async function buildAndPrintHtml(flightsToPrint, title) {
     }
   });
 
-  // 8. HTML in den Container einfügen
-  document.getElementById("print-view-content").innerHTML = html;
+  const printContainer = document.getElementById("print-view-content");
+  printContainer.innerHTML = html;
 
-  // 9. Capacitor Check (Native Printing)
+  // Kurz warten (max. 2 Sekunden), bis Flaggen & Fotos im Druck-DOM geladen sind
+  const imgs = Array.from(printContainer.querySelectorAll("img"));
+  if (imgs.length > 0) {
+    await Promise.race([
+      Promise.all(
+        imgs.map((img) =>
+          img.complete
+            ? Promise.resolve()
+            : new Promise((resolve) => {
+                img.onload = resolve;
+                img.onerror = resolve;
+              })
+        )
+      ),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
+
   if (typeof Capacitor !== "undefined" && Capacitor.isNativePlatform()) {
     showMessage(
       getTranslation("print.nativeTitle") || "PDF wird erstellt...",
@@ -1919,14 +2479,8 @@ async function buildAndPrintHtml(flightsToPrint, title) {
 
     try {
       const { MyPrinter } = Capacitor.Plugins;
-      if (!MyPrinter) {
-        throw new Error("Eigenes 'MyPrinter'-Plugin nicht auf Capacitor.Plugins gefunden.");
-      }
-
-      MyPrinter.printHtml({
-        content: html,
-        jobName: title,
-      }).catch((error) => {
+      if (!MyPrinter) throw new Error("Eigenes 'MyPrinter'-Plugin nicht auf Capacitor.Plugins gefunden.");
+      MyPrinter.printHtml({ content: html, jobName: title }).catch((error) => {
         console.error("Fehler beim nativen Drucken:", error);
         showMessage(getTranslation("print.errorTitle"), getTranslation("print.errorNativeFailed"), "error");
       });
@@ -1935,10 +2489,9 @@ async function buildAndPrintHtml(flightsToPrint, title) {
       alert(getTranslation("print.pluginError") || "Die native Druckfunktion ist auf diesem Gerät nicht verfügbar. (Plugin-Fehler)");
     }
   } else {
-    // Browser Druck
     setTimeout(() => {
       window.print();
-    }, 500);
+    }, 300);
   }
 }
 
@@ -2030,7 +2583,7 @@ window.printTripPDF = async function(tripId, tripName) {
 };
 
 /**
- * 🛂 Erstellt ein druckfertiges PDF für den AvioSphere Passport (Besuchte Länder)
+ * 🛂 Erstellt ein druckfertiges PDF für den AvioSphere Passport (Deckblatt + Seite 2 Stempel-Übersicht + Flugseiten)
  */
 window.printPassportPDF = async function () {
   if (currentUserSubscription === "free") {
@@ -2053,9 +2606,50 @@ window.printPassportPDF = async function () {
   }
 
   const passport = window.calculatePassportData(allFlights);
-  const title = `${getTranslation("passport.title") || "AvioSphere Passport"} (${passport.count} ${getTranslation("passport.countries") || "Länder"} • ${passport.continentsCount}/7 ${getTranslation("passport.continents") || "Kontinente"})`;
+  const nickInput = document.getElementById("profile-username")?.value?.trim();
+  const pilotName = nickInput || (getTranslation("wrapped.defaultPilot") || "AvioSphere Pilot");
 
-  await buildAndPrintHtml([...allFlights], title);
+  // 🚀 MRZ-FIX: Mit "_" bauen und sauber in "&lt;" umwandeln, damit Zeile 1 nie verschluckt wird!
+  const cleanPilot = pilotName.toUpperCase().replace(/[^A-Z0-9]/g, "_") || "PILOT";
+  const ctryStr = String(passport.count).padStart(3, "0");
+  const fltsStr = String(passport.totalFlightsCount).padStart(4, "0");
+  const mrz1 = ("P_AVIOSPHERE__" + cleanPilot + "_".repeat(44)).substring(0, 42).replace(/_/g, "&lt;");
+  const mrz2 = ("PASS_" + ctryStr + "CTRY__" + fltsStr + "FLTS__" + passport.continentsCount + "CONT__" + passport.firstYear + "_".repeat(44)).substring(0, 42).replace(/_/g, "&lt;");
+
+  const contDefs = [
+    { key: "Europa", i18n: "passport.contEurope" },
+    { key: "Asien", i18n: "passport.contAsia" },
+    { key: "Nordamerika", i18n: "passport.contNorthAmerica" },
+    { key: "Südamerika", i18n: "passport.contSouthAmerica" },
+    { key: "Afrika", i18n: "passport.contAfrica" },
+    { key: "Ozeanien", i18n: "passport.contOceania" },
+    { key: "Antarktis", i18n: "passport.contAntarctica" },
+  ];
+
+  let continentListHtml = '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 1rem; max-width: 400px; margin-left: auto; margin-right: auto;">';
+  contDefs.forEach((c) => {
+    const cCount = passport.continentCountries[c.key] ? passport.continentCountries[c.key].size : 0;
+    if (cCount > 0) {
+      const label = getTranslation(c.i18n) || c.key;
+      continentListHtml += `
+        <div style="background: #F3F4F6; padding: 0.5rem 0.75rem; border-radius: 0.5rem; text-align: left; border: 1px solid #E5E7EB; display: flex; justify-content: space-between; align-items: center;">
+          <strong style="color: #334155; font-size: 0.82rem;">${label}</strong>
+          <span style="background: #10B981; color: white; padding: 0.15rem 0.45rem; border-radius: 0.35rem; font-size: 0.72rem; font-weight: bold;">${cCount}</span>
+        </div>
+      `;
+    }
+  });
+  continentListHtml += "</div>";
+
+  const cleanJobTitle = `${getTranslation("passport.title") || "AvioSphere Passport"} - ${pilotName}`;
+
+  await buildAndPrintHtml([...allFlights], cleanJobTitle, {
+    pilotName,
+    passport,
+    mrz1,
+    mrz2,
+    continentListHtml,
+  });
 };
 
 /**
